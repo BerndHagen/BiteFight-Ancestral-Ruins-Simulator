@@ -264,7 +264,9 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--crimson-
 }
 .enemy-panel { grid-area: enemy; }
 .army-panel { grid-area: army; }
-.results-panel { grid-area: results; }
+/* The column spans the rows down to "How to use", so the sticky battle
+   plan inside it stops there instead of sliding over "Rules & accuracy". */
+.results-column { grid-area: results; min-width: 0; }
 .log-panel { grid-area: log; }
 #how { grid-area: how; }
 #rules { grid-area: rules; }
