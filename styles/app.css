@@ -49,8 +49,9 @@ body {
   pointer-events: none;
 }
 .backdrop img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
-/* Glowworms (src/app/ambience.js), above the forest, behind the panels. */
-.ambience { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+/* Glowworms (src/app/ambience.js): part of the forest image, so they scroll
+   with it and fade into the black with its lower edge. */
+.ambience { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .backdrop::after {
   content: "";

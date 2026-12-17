@@ -125,13 +125,13 @@ function syncInputs() {
     if (document.activeElement !== el) el.value = v;
   };
   for (const id of ENEMY_IDS) {
-    set($(`[data-enemy-count="${id}"]`), state.enemy[id] || "");
+    set($(`[data-enemy-count="${id}"]`), state.enemy[id] ?? 0);
     $(`[data-enemy="${id}"]`).classList.toggle("dim", !state.enemy[id]);
   }
   for (const id of PLAYER_IDS) {
     set($(`[data-ready="${id}"]`), state.available[id] ?? "");
     $(`[data-use="${id}"]`).checked = state.enabled[id];
-    set($(`[data-send="${id}"]`), state.send[id] || "");
+    set($(`[data-send="${id}"]`), state.send[id] ?? 0);
     $(`[data-unit="${id}"]`).classList.toggle("dim", !state.send[id] && !state.enabled[id]);
   }
   set($("#layer"), state.layer);
@@ -801,6 +801,15 @@ function wire() {
       stopWorkers();
       status("Search cancelled.");
     }
+  });
+  // Leaving an emptied count, send or layer field shows its stored value
+  // (0, or 1 for the layer). "Ready" stays empty: there empty means "any".
+  document.addEventListener("focusout", (e) => {
+    const t = e.target;
+    if (t.value !== "" || !t.matches?.('input[type="number"]')) return;
+    if (t.dataset.enemyCount) t.value = String(state.enemy[t.dataset.enemyCount] ?? 0);
+    else if (t.dataset.send) t.value = String(state.send[t.dataset.send] ?? 0);
+    else if (t.id === "layer") t.value = String(state.layer);
   });
   // Select the whole number on focus for quick overtyping.
   document.addEventListener("focusin", (e) => {
