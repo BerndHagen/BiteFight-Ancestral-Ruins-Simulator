@@ -9,6 +9,7 @@ import { simulateBattle, seededRandom } from "../engine/battle.js";
 import { createEvaluator, mergeResults } from "../engine/optimizer.js";
 import { parseGameText } from "./import.js";
 import { load, save, makeLink, EXAMPLE_LAYER, DEPTHS, defaultState } from "./state.js";
+import { startAmbience } from "./ambience.js";
 
 // ---------------------------------------------------------------- helpers
 
@@ -57,6 +58,19 @@ function abilityTip(def) {
 
 const communityBadge = (text) => `<span class="badge community" data-tip="${esc(text)}">unverified</span>`;
 
+const stepButtons = (label) =>
+  [-10, -1, 1, 10].map((n) => {
+    const cls = `${n < 0 ? "minus" : "plus"}${Math.abs(n)}`;
+    const text = `${n > 0 ? "+" : ""}${n}`;
+    return `<button type="button" class="step-btn ${cls}" data-qty="${n}" tabindex="-1" title="${text}" aria-label="${esc(label)} ${text}"></button>`;
+  });
+
+/** A count field between the game's -10 / -1 and +1 / +10 buttons. */
+function qtyField(input, label) {
+  const [m10, m1, p1, p10] = stepButtons(label);
+  return `<span class="qty">${m10}${m1}${input}${p1}${p10}</span>`;
+}
+
 // ---------------------------------------------------------------- tables
 
 function buildEnemyRows() {
@@ -74,7 +88,7 @@ function buildEnemyRows() {
       <span role="cell" class="r num">${d.hp}</span>
       <span role="cell" class="r num">${d.speed}</span>
       <span role="cell" class="r num">${d.strength}</span>
-      <span role="cell" class="r"><input type="number" min="0" max="9999" inputmode="numeric" class="count" data-enemy-count="${id}" aria-label="${esc(d.name)} count"></span>
+      <span role="cell" class="r">${qtyField(`<input type="number" min="0" max="9999" inputmode="numeric" class="count" data-enemy-count="${id}" data-stepper="game" aria-label="${esc(d.name)} count">`, d.name)}</span>
     </div>`;
   }).join("");
 }
@@ -100,7 +114,7 @@ function buildArmyRows() {
       <span role="cell" class="r num">${d.blood}</span>
       <span role="cell" class="r"><input type="number" min="0" inputmode="numeric" class="count ready" data-ready="${id}" placeholder="any" aria-label="${esc(name)} units ready"></span>
       <span role="cell" class="c"><input type="checkbox" data-use="${id}" aria-label="Optimizer may use ${esc(name)}"></span>
-      <span role="cell" class="r"><input type="number" min="0" inputmode="numeric" class="count send" data-send="${id}" aria-label="${esc(name)} units to send"></span>
+      <span role="cell" class="r">${qtyField(`<input type="number" min="0" inputmode="numeric" class="count send" data-send="${id}" data-stepper="game" aria-label="${esc(name)} units to send">`, name)}</span>
     </div>`;
   }).join("");
 }
@@ -162,12 +176,14 @@ const effectiveCap = () => (state.gameCap != null && state.gameCap > 0 ? Math.mi
 
 let current = null; // { player, eval, battle }
 let recommended = null; // { player, e, battle }
-let lastSearch = null; // { merged, cap, enemyKey } of the last optimizer run
+// The last optimizer run: its merged result and the inputs it searched with.
+// The result is always shown against those inputs, never against inputs
+// edited later, and is marked outdated once the inputs differ.
+let lastSearch = null; // { merged, snapshot, key }
 let logView = "current";
 
 /** Exact evaluation of one army, Cultist outcomes included. */
-function evaluateArmy(player) {
-  const enemy = enemyEntries();
+function evaluateArmy(player, enemy = enemyEntries()) {
   const e = createEvaluator(enemy)(player);
   const battle = simulateBattle({ player, enemy, options: { log: true, random: seededRandom(1) } });
   return { e, battle };
@@ -189,8 +205,7 @@ function refreshCurrent() {
   if (logView === "current") renderLog();
 }
 
-function resultCard(title, e, { actions = "" } = {}) {
-  const cap = effectiveCap();
+function resultCard(title, e, { actions = "", cap = effectiveCap(), enemy = state.enemy } = {}) {
   const over = e.strength > cap;
   const win = e.win;
   const range = (best, worst, unit = "") =>
@@ -215,8 +230,8 @@ function resultCard(title, e, { actions = "" } = {}) {
   if (e.orderAmbiguous)
     notes.push(`<p class="note">Wraith and Bonewing meet at equal Speed in a situation no recorded report covers. Both possible attack orders were checked; the worse one is shown.</p>`);
   const community = PLAYER_IDS.filter((id) => e.player[id] > 0 && PLAYER_UNITS[id].source === "community");
-  if (community.length || (state.enemy.lich ?? 0) > 0)
-    notes.push(`<p class="note">Includes ${[...community.map((id) => nameOf(id, "player")), ...(state.enemy.lich ? ["Lich"] : [])].join(", ")}, whose stats or abilities are not yet confirmed in the game. Treat the result as an estimate.</p>`);
+  if (community.length || (enemy.lich ?? 0) > 0)
+    notes.push(`<p class="note">Includes ${[...community.map((id) => nameOf(id, "player")), ...(enemy.lich ? ["Lich"] : [])].join(", ")}, whose stats or abilities are not yet confirmed in the game. Treat the result as an estimate.</p>`);
 
   return `<div class="result-head">
       <h3>${esc(title)}</h3>
@@ -233,7 +248,8 @@ function resultCard(title, e, { actions = "" } = {}) {
     ${actions ? `<div class="card-actions">${actions}</div>` : ""}`;
 }
 
-function renderRecommended(merged, cap) {
+function renderRecommended({ merged, snapshot }) {
+  const { cap, enemy } = snapshot;
   const box = $("#recommended");
   box.hidden = false;
   box.classList.remove("stale");
@@ -243,7 +259,7 @@ function renderRecommended(merged, cap) {
     box.innerHTML = `<div class="result-empty"><h3>Recommended army</h3><p>No units available to search with.</p></div>`;
     return;
   }
-  const { e, battle } = evaluateArmy(best.player);
+  const { e, battle } = evaluateArmy(best.player, enemy);
   recommended = { player: best.player, e, battle };
   const notFound = !e.win
     ? `<p class="warning">No winning army was found with the units you have ready and an army strength of ${n(cap)}. Shown is the strongest attempt. Recruit more units, allow more tiers, or try a longer search.</p>`
@@ -263,6 +279,8 @@ function renderRecommended(merged, cap) {
     : "";
   box.innerHTML =
     resultCard("Recommended army", e, {
+      cap,
+      enemy,
       actions: `<button type="button" class="btn primary small" id="apply-best">Send this army</button><button type="button" class="btn small" data-show-log="recommended">Show battle</button>`,
     }) + notFound + optimal + altHtml;
   box.querySelector("#apply-best").addEventListener("click", () => applyArmy(best.player));
@@ -410,18 +428,11 @@ function runOptimizer() {
   if (workers.length) return;
   const enemy = enemyEntries();
   if (!Object.keys(enemy).length) return status("Enter the enemy formation first.", "warn");
-  const cap = effectiveCap();
+  const snapshot = searchSnapshot();
+  const key = searchKey();
   const count = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
   const timeMs = DEPTHS[state.depth].ms;
-  const input = {
-    enemy,
-    cap,
-    available: state.available,
-    enabled: state.enabled,
-    objective: state.objective,
-    timeMs,
-    start: sendEntries(),
-  };
+  const input = { ...snapshot, timeMs, start: sendEntries() };
   const progress = new Array(count).fill(null);
   const results = [];
   searchStarted = performance.now();
@@ -432,10 +443,11 @@ function runOptimizer() {
   const finishOne = () => {
     if (results.length < count) return;
     stopWorkers();
-    const merged = mergeResults(results, state.objective);
+    const merged = mergeResults(results, snapshot.objective);
     const secs = ((performance.now() - searchStarted) / 1000).toFixed(1);
-    lastSearch = { merged, cap, enemyKey: enemyKey() };
-    renderRecommended(merged, cap);
+    lastSearch = { merged, snapshot, key };
+    renderRecommended(lastSearch);
+    markStale();
     status(`Searched ${n(merged.armies)} armies (${n(merged.battles)} battles) on ${count} thread${count > 1 ? "s" : ""} in ${secs} s.`);
   };
   for (let i = 0; i < count; i++) {
@@ -533,6 +545,78 @@ function applyImport() {
   }
   changed();
   setTimeout(() => $("#import-dialog").close(), r.warnings?.length ? 2500 : 700);
+}
+
+// ---------------------------------------------------------------- number fields
+
+/** Wraps number inputs with up/down buttons (the native ones cannot be placed). */
+function enhanceNumberInputs(root = document) {
+  for (const input of root.querySelectorAll('input[type="number"]:not([data-stepper])')) {
+    input.dataset.stepper = "1";
+    const wrap = document.createElement("span");
+    wrap.className = "num-field";
+    input.replaceWith(wrap);
+    wrap.append(input);
+    wrap.insertAdjacentHTML(
+      "beforeend",
+      `<span class="num-step" aria-hidden="true"><button type="button" tabindex="-1" data-step="1"></button><button type="button" tabindex="-1" data-step="-1"></button></span>`
+    );
+  }
+}
+
+/** The game's -10/-1/+1/+10 buttons; Page Up / Page Down do ±10 from the keyboard. */
+function setupQtyButtons() {
+  const change = (input, n) => {
+    const max = input.max === "" ? Infinity : Number(input.max);
+    input.value = String(Math.min(max, Math.max(0, (Number(input.value) || 0) + n)));
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  document.addEventListener("mousedown", (e) => {
+    if (e.target.closest?.(".step-btn")) e.preventDefault(); // keep the focus where it is
+  });
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.(".step-btn");
+    if (b) change(b.parentElement.querySelector("input"), Number(b.dataset.qty));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!e.target.closest?.(".qty") || (e.key !== "PageUp" && e.key !== "PageDown")) return;
+    e.preventDefault();
+    change(e.target, e.key === "PageUp" ? 10 : -10);
+  });
+}
+
+function setupSteppers() {
+  let timer = 0;
+  const stop = () => {
+    clearTimeout(timer);
+    timer = 0;
+  };
+  const step = (input, dir) => {
+    if (dir > 0) input.stepUp();
+    else input.stepDown();
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  document.addEventListener("pointerdown", (e) => {
+    const button = e.target.closest?.(".num-step button");
+    if (!button || e.button !== 0) return;
+    e.preventDefault(); // keep the focus where it is
+    stop();
+    const input = button.closest(".num-field").querySelector("input");
+    const dir = Number(button.dataset.step);
+    step(input, dir);
+    // Hold to repeat, like the native spin buttons.
+    const repeat = (delay) => {
+      timer = setTimeout(() => {
+        step(input, dir);
+        repeat(60);
+      }, delay);
+    };
+    repeat(400);
+  });
+  for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, stop, true);
+  document.addEventListener("pointerout", (e) => {
+    if (e.target.closest?.(".num-step button")) stop();
+  });
 }
 
 // ---------------------------------------------------------------- tooltip
@@ -671,8 +755,9 @@ function wire() {
     b.addEventListener("click", () => {
       state.race = b.dataset.race;
       buildArmyRows();
+      enhanceNumberInputs($("#army-rows"));
       changed();
-      if (lastSearch) renderRecommended(lastSearch.merged, lastSearch.cap);
+      if (lastSearch) renderRecommended(lastSearch);
       markStale();
     })
   );
@@ -723,17 +808,30 @@ function wire() {
   });
 }
 
-const enemyKey = () => `${ENEMY_IDS.map((id) => state.enemy[id] || 0).join(",")}|${effectiveCap()}`;
+/** Everything the optimizer's answer depends on, copied at search start. */
+function searchSnapshot() {
+  return {
+    enemy: enemyEntries(),
+    cap: effectiveCap(),
+    available: { ...state.available },
+    enabled: { ...state.enabled },
+    objective: state.objective,
+  };
+}
+const searchKey = () => {
+  const s = searchSnapshot();
+  return JSON.stringify([ENEMY_IDS.map((id) => s.enemy[id] || 0), s.cap, PLAYER_IDS.map((id) => [s.available[id], s.enabled[id]]), s.objective]);
+};
 
 /** The recommendation belongs to the enemy formation it was searched for. */
 function markStale() {
   const box = $("#recommended");
   if (!lastSearch || box.hidden) return;
-  const stale = lastSearch.enemyKey !== enemyKey();
+  const stale = lastSearch.key !== searchKey();
   box.classList.toggle("stale", stale);
   let banner = $(".stale-banner", box);
   if (stale && !banner) {
-    box.insertAdjacentHTML("afterbegin", `<p class="stale-banner">The enemy formation changed after this search. Run <b>Find best army</b> again.</p>`);
+    box.insertAdjacentHTML("afterbegin", `<p class="stale-banner">The enemy formation, cap, units ready or goal changed since this search started; the result still shows the old situation. Run <b>Find best army</b> again.</p>`);
   } else if (!stale && banner) banner.remove();
 }
 
@@ -745,9 +843,13 @@ function init() {
     .join("");
   buildEnemyRows();
   buildArmyRows();
+  enhanceNumberInputs();
   renderRules();
   wire();
   setupTooltips();
+  setupSteppers();
+  setupQtyButtons();
+  startAmbience(document.querySelector(".ambience"));
   syncInputs();
   updateTotals();
   refreshCurrent();

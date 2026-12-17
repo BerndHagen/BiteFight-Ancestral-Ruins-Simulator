@@ -49,6 +49,9 @@ body {
   pointer-events: none;
 }
 .backdrop img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+/* Glowworms (src/app/ambience.js), above the forest, behind the panels. */
+.ambience { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+
 .backdrop::after {
   content: "";
   position: absolute;
@@ -86,10 +89,16 @@ kbd {
   gap: 24px;
   height: 56px;
   padding: 0 16px;
-  background: rgba(8, 6, 7, 0.72);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line);
-  box-shadow: 0 1px 0 rgba(184, 38, 58, 0.35);
+  /* Stone texture at its own pixel size (never scaled, so it stays sharp);
+     the shading and bevel lines come from CSS and fit any bar height. */
+  background:
+    linear-gradient(180deg, rgba(255, 238, 232, 0.1) 0%, rgba(1, 0, 0, 0) 30%, rgba(0, 0, 0, 0.58) 98%),
+    #2a2224 url("../assets/ui/header.jpg") repeat-x left top;
+  border-bottom: 1px solid #4d4243;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 230, 0.2),
+    inset 0 -1px 0 rgba(255, 236, 230, 0.08),
+    0 2px 6px rgba(0, 0, 0, 0.6);
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand img { width: 18px; height: auto; filter: drop-shadow(0 0 6px rgba(216, 58, 79, 0.45)); }
@@ -121,16 +130,78 @@ input[type="number"] {
   font-variant-numeric: tabular-nums;
   -moz-appearance: textfield;
 }
-input[type="number"]::-webkit-inner-spin-button { opacity: 0.35; }
+/* Native spin buttons cannot be placed or styled; .num-step replaces them. */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type="number"]:hover, select:hover { border-color: #5a4042; }
 input[type="number"]:focus, select:focus, textarea:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 2px rgba(214, 162, 74, 0.25); }
 input::placeholder { color: var(--faint); }
-select { height: 30px; padding: 0 8px; }
+select {
+  height: 30px;
+  padding: 0 32px 0 8px;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23b8a8a5' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 10px 6px;
+  cursor: pointer;
+}
+select option { background: #140e0f; color: var(--text); }
+
+/* Count and Send: the game's own -10 / -1 / +1 / +10 buttons around the field. */
+.qty { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.gt-row .qty input.count { flex: none; width: 50px; }
+.step-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: #3a0d12 no-repeat center / 28px 28px;
+  cursor: pointer;
+}
+.step-btn.minus10 { background-image: url("../assets/ui/step/minus10.jpg"); }
+.step-btn.minus10:hover { background-image: url("../assets/ui/step/minus10-hover.jpg"); }
+.step-btn.minus1 { background-image: url("../assets/ui/step/minus1.jpg"); }
+.step-btn.minus1:hover { background-image: url("../assets/ui/step/minus1-hover.jpg"); }
+.step-btn.plus1 { background-image: url("../assets/ui/step/plus1.jpg"); }
+.step-btn.plus1:hover { background-image: url("../assets/ui/step/plus1-hover.jpg"); }
+.step-btn.plus10 { background-image: url("../assets/ui/step/plus10.jpg"); }
+.step-btn.plus10:hover { background-image: url("../assets/ui/step/plus10-hover.jpg"); }
+.step-btn:active { filter: brightness(0.85); }
+
+/* Number fields: up/down buttons flush with the right edge, divided off. */
+.num-field { position: relative; display: inline-block; width: 100%; vertical-align: middle; }
+.num-field input[type="number"] { width: 100%; padding-right: 22px; }
+.num-step {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  display: flex;
+  flex-direction: column;
+  width: 16px;
+  border-left: 1px solid var(--line-strong);
+}
+.num-step button {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: #181112 no-repeat center / 8px 5px;
+  cursor: pointer;
+}
+.num-step button + button { border-top: 1px solid var(--line-strong); }
+.num-step button[data-step="1"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M0 5L4 0l4 5z' fill='%23a99c9b'/%3E%3C/svg%3E"); }
+.num-step button[data-step="-1"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23a99c9b'/%3E%3C/svg%3E"); }
+.num-step button:hover { background-color: #2b1f21; }
+.num-step button:active { background-color: #3a2a2c; }
 input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--crimson-hi); }
 
 .inline-field { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
-.inline-field input { width: 72px; }
-.inline-field.small input { width: 84px; }
+.inline-field .num-field { width: 76px; }
+.inline-field.small .num-field { width: 88px; }
 .stack-field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
 .stack-field select { font-size: 13px; }
 
@@ -197,7 +268,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--crimson-
 #how { grid-area: how; }
 #rules { grid-area: rules; }
 
-@media (min-width: 1100px) {
+@media (min-width: 1320px) {
   .workspace {
     grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
     grid-template-areas: "enemy army" "results results" "log log" "how how" "rules rules";
@@ -206,7 +277,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--crimson-
   .result-cards .result-card { border-bottom: 0; }
   .result-cards .result-card + .result-card { border-left: 1px solid var(--line); }
 }
-@media (min-width: 1680px) {
+@media (min-width: 1880px) {
   .workspace {
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.12fr) minmax(420px, 0.9fr);
     grid-template-areas: "enemy army results" "log log results" "how how results" "rules rules rules";
@@ -265,12 +336,14 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--crimson-
 .grid-table { padding: 4px 0; overflow-x: auto; }
 .gt-head, .gt-row { display: grid; align-items: center; column-gap: 10px; padding: 0 12px; }
 .enemy-table .gt-head, .enemy-table .gt-row {
-  grid-template-columns: minmax(180px, 1fr) 36px 44px 30px 30px 30px 34px 70px;
-  min-width: 560px;
+  grid-template-columns: minmax(150px, 1fr) 30px 40px 26px 26px 26px 30px 170px;
+  column-gap: 8px;
+  min-width: 550px;
 }
 .army-table .gt-head, .army-table .gt-row {
-  grid-template-columns: minmax(190px, 1fr) 36px 44px 28px 28px 28px 30px 34px 66px 34px 66px;
-  min-width: 700px;
+  grid-template-columns: minmax(160px, 1fr) 28px 40px 22px 22px 22px 26px 30px 62px 28px 170px;
+  column-gap: 6px;
+  min-width: 670px;
 }
 .gt-head {
   height: 30px;
@@ -516,9 +589,10 @@ textarea { width: 100%; padding: 8px; resize: vertical; font: 12px/1.4 ui-monosp
 }
 @media (max-width: 640px) {
   .topbar { position: static; }
-  .enemy-table .gt-head, .enemy-table .gt-row { grid-template-columns: minmax(0, 1fr) 26px 42px 68px; min-width: 0; column-gap: 8px; }
+  .enemy-table .gt-head, .enemy-table .gt-row { grid-template-columns: minmax(0, 1fr) 26px 42px 112px; min-width: 0; column-gap: 8px; }
   .enemy-table :is(.gt-head, .gt-row) > :nth-child(n + 4):nth-child(-n + 7) { display: none; }
-  .army-table .gt-head, .army-table .gt-row { grid-template-columns: minmax(0, 1fr) 42px 60px 24px 62px; min-width: 0; column-gap: 8px; }
+  .army-table .gt-head, .army-table .gt-row { grid-template-columns: minmax(0, 1fr) 42px 60px 24px 112px; min-width: 0; column-gap: 6px; }
+  .step-btn.minus10, .step-btn.plus10 { display: none; }
   .army-table :is(.gt-head, .gt-row) > :nth-child(2),
   .army-table :is(.gt-head, .gt-row) > :nth-child(n + 4):nth-child(-n + 8) { display: none; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
