@@ -76,13 +76,20 @@ const scriptSafe = (code) => code.replace(/<\/(script)/gi, "<\\/$1").replace(/<!
 const assets = assetMap();
 // Scripts look up portraits and icons by path; page-only images (the
 // background) are inlined where the page uses them and nowhere else.
-const scriptAssets = Object.fromEntries(Object.entries(assets).filter(([path]) => !path.startsWith("assets/backgrounds/")));
+const scriptAssets = Object.fromEntries(
+  Object.entries(assets).filter(([path]) => !path.startsWith("assets/backgrounds/") && !path.startsWith("assets/ui/"))
+);
 let html = readFileSync(join(root, "index.html"), "utf8");
 const css = readFileSync(join(root, "styles/app.css"), "utf8");
 const app = bundle("src/app/main.js");
 const worker = bundle("src/app/worker.js");
 
-html = html.replace(/<link rel="stylesheet" href="styles\/app\.css">/, () => `<style>\n${css}</style>`);
+// The stylesheet lives in styles/, so its asset URLs start with ../assets/.
+const inlineCss = css.replace(/url\((["']?)\.\.\/(assets\/[^"')]+)\1\)/g, (m, q, path) => {
+  if (!assets[path]) throw new Error(`Missing asset ${path} in styles/app.css`);
+  return `url("${assets[path]}")`;
+});
+html = html.replace(/<link rel="stylesheet" href="styles\/app\.css">/, () => `<style>\n${inlineCss}</style>`);
 html = html.replace(/(src|href)="(assets\/[^"]+)"/g, (m, attr, path) => {
   if (!assets[path]) throw new Error(`Missing asset ${path}`);
   return `${attr}="${assets[path]}"`;

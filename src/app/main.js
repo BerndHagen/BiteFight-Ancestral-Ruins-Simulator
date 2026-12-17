@@ -220,7 +220,7 @@ function resultCard(title, e, { actions = "" } = {}) {
 
   return `<div class="result-head">
       <h3>${esc(title)}</h3>
-      <span class="verdict ${win ? "win" : "loss"}">${win ? "Victory" : "Defeat"}${win ? ` · ${e.worst.rounds} round${e.worst.rounds === 1 ? "" : "s"}` : ""}</span>
+      <span class="verdict ${win ? "win" : "loss"}">${win ? `Victory in ${e.worst.rounds} round${e.worst.rounds === 1 ? "" : "s"}` : "Defeat"}</span>
     </div>
     <div class="tiles">
       <div class="tile"><span class="tile-label"><img src="${asset("assets/icons/blood-essence.png")}" alt="">Blood lost</span><strong class="${e.bloodLost ? "loss" : "win"}">${range(e.bloodLostBest, e.bloodLost)}</strong></div>
