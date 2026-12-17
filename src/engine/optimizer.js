@@ -29,12 +29,12 @@ export function createEvaluator(enemy, engineOptions = {}) {
   const cache = new Map();
   let battles = 0;
 
-  const run = (player, timing, seed) => {
+  const run = (player, timing, order, seed) => {
     battles++;
     return simulateBattle({
       player,
       enemy,
-      options: { ...engineOptions, cultistTiming: timing, random: seededRandom(seed) },
+      options: { ...engineOptions, cultistTiming: timing, bonewingWraithOrder: order, random: seededRandom(seed) },
     });
   };
 
@@ -44,21 +44,28 @@ export function createEvaluator(enemy, engineOptions = {}) {
     const hit = cache.get(key);
     if (hit) return hit;
 
+    // Rules no report has decided yet are played both ways; an army only
+    // counts as a win if it wins every way, and its cost is the worst case.
     const outcomes = [];
     let rolled = false;
-    for (const timing of TIMINGS) {
-      const r = run(player, timing, 1);
+    let ambiguous = false;
+    const play = (timing, order, seed) => {
+      const r = run(player, timing, order, seed);
       outcomes.push(r);
       if (r.cultistRolls > 0) rolled = true;
-      if (r.result !== "victory") break;
-    }
-    // The Cultist acted: replay with more seeds, stop at the first defeat.
-    if (rolled && outcomes.every((r) => r.result === "victory")) {
-      outer: for (const timing of TIMINGS) {
-        for (let i = 1; i < CULTIST_SEEDS; i++) {
-          const r = run(player, timing, 7919 * (i + 1));
-          outcomes.push(r);
-          if (r.result !== "victory") break outer;
+      if (r.orderAmbiguous) ambiguous = true;
+      return r.result === "victory";
+    };
+    let ok = true;
+    for (const timing of TIMINGS) if (ok) ok = play(timing, "rank", 1);
+    if (ok && ambiguous) for (const timing of TIMINGS) if (ok) ok = play(timing, "parity", 1);
+    if (ok && rolled) {
+      const orders = ambiguous ? ["rank", "parity"] : ["rank"];
+      outer: for (const order of orders) {
+        for (const timing of TIMINGS) {
+          for (let i = 1; i < CULTIST_SEEDS; i++) {
+            if (!play(timing, order, 7919 * (i + 1))) break outer;
+          }
         }
       }
     }
@@ -76,6 +83,7 @@ export function createEvaluator(enemy, engineOptions = {}) {
       bloodLostBest: best.bloodLost,
       unitsLostBest: best.unitsLost,
       cultistActs: rolled,
+      orderAmbiguous: ambiguous,
       battles: outcomes.length,
       committed: PLAYER_IDS.reduce((s, id) => s + (player[id] || 0) * PLAYER_UNITS[id].blood, 0),
       strength: PLAYER_IDS.reduce((s, id) => s + (player[id] || 0) * PLAYER_UNITS[id].strength, 0),
@@ -294,6 +302,7 @@ function summary(e) {
     bloodLostBest: e.bloodLostBest,
     unitsLostBest: e.unitsLostBest,
     cultistActs: e.cultistActs,
+    orderAmbiguous: e.orderAmbiguous,
     battles: e.battles,
     committed: e.committed,
     strength: e.strength,

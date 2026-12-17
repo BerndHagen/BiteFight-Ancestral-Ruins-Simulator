@@ -1,0 +1,69 @@
+// Behaviour of rules that the recorded reports do not cover, and of the
+// community models, checked on small constructed battles.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { simulateBattle } from "../src/engine/battle.js";
+import { createEvaluator } from "../src/engine/optimizer.js";
+
+const attacks = (sim, round) => sim.log.find((r) => r.round === round).actions.filter((a) => a.type === "attack");
+
+test("layer 61 report: a Spiderling acts before a Bonewing even when they are the last two enemy groups", () => {
+  // A community tool assumes the opposite. The report decides it.
+  const report = JSON.parse(readFileSync(new URL("./fixtures/reports/floor-061.json", import.meta.url), "utf8"));
+  const r4 = report.rounds.find((r) => r.no === 4).actions.map((a) => a.attacker.unit);
+  assert.ok(r4.indexOf("spiderling") < r4.indexOf("bonewing"));
+});
+
+test("Blood Witch, default model: no direct attack on even rounds, typed splash on every enemy rearguard group", () => {
+  const sim = simulateBattle({ player: { t7: 100 }, enemy: { boneGiant: 100, broodmother: 1 }, options: { log: true } });
+  const witch = attacks(sim, 2).filter((a) => a.attacker.unit === "t7");
+  assert.ok(witch.length >= 2);
+  assert.ok(witch.every((a) => a.via === "bloodRain" && a.target.side === "enemy"), "only splash in round 2");
+  const brood = witch.find((a) => a.target.unit === "broodmother").damage;
+  const spider = witch.find((a) => a.target.unit === "spiderling").damage;
+  // Occult vs Monstrosity x1.5 on the Broodmother; Spiderlings are typeless.
+  assert.ok(Math.abs(brood - spider * 1.5) <= 1, `${brood} vs ${spider}`);
+  const r1 = attacks(sim, 1).filter((a) => a.attacker.unit === "t7");
+  assert.equal(r1[0].via, null, "normal attack in round 1");
+  assert.equal(r1[0].target.unit, "boneGiant");
+});
+
+test("Blood Witch, raw model: the same splash on every rearguard group", () => {
+  const sim = simulateBattle({ player: { t7: 100 }, enemy: { boneGiant: 100, broodmother: 1 }, options: { log: true, witchModel: "rearRaw" } });
+  const witch = attacks(sim, 2).filter((a) => a.attacker.unit === "t7");
+  assert.equal(new Set(witch.map((a) => a.damage)).size, 1);
+});
+
+test("Lich: destroying a vanguard group splashes half the damage onto the slowest rearguard group", () => {
+  const sim = simulateBattle({ player: { t2: 1, t1: 5, t5: 5 }, enemy: { lich: 10 }, options: { log: true } });
+  const r1 = attacks(sim, 1);
+  const hit = r1.find((a) => a.attacker.unit === "lich" && a.target.unit === "t2");
+  assert.ok(hit.killed);
+  const splash = r1.find((a) => a.via === "lichSplash");
+  assert.equal(splash.target.unit, "t5", "Necromancer, Speed 2, is the slowest rearguard group");
+  assert.equal(splash.damage, Math.floor(hit.damage * 0.5));
+});
+
+test("Wraith/Bonewing order: the general rule and the community parity rule differ, and the engine says so", () => {
+  const enemy = { wraith: 5, bonewing: 5, cultist: 1, bloatedCorpse: 1 };
+  const player = { t3: 30 };
+  const first = (order) => {
+    const sim = simulateBattle({ player, enemy, options: { log: true, bonewingWraithOrder: order } });
+    return { unit: attacks(sim, 1).find((a) => a.attacker.side === "enemy").attacker.unit, flagged: sim.orderAmbiguous };
+  };
+  assert.deepEqual(first("rank"), { unit: "wraith", flagged: true });
+  assert.deepEqual(first("parity"), { unit: "bonewing", flagged: true });
+  // With Bats alive the rule does not apply.
+  const sim = simulateBattle({ player: { ...player, t1: 1 }, enemy, options: {} });
+  assert.equal(sim.orderAmbiguous, false);
+});
+
+test("the optimizer scores an ambiguous order with the worse of both outcomes", () => {
+  const enemy = { wraith: 5, bonewing: 5, cultist: 1, bloatedCorpse: 1 };
+  const e = createEvaluator(enemy)({ t3: 30 });
+  assert.equal(e.orderAmbiguous, true);
+  const both = ["rank", "parity"].map((o) => simulateBattle({ player: { t3: 30 }, enemy, options: { bonewingWraithOrder: o } }).bloodLost);
+  assert.ok(e.bloodLost >= Math.max(...both));
+});

@@ -1,6 +1,6 @@
 {
   "name": "bitefight-ancestral-ruins-simulator",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Battle simulator and formation optimizer for the Ancestral Ruins in BiteFight.",
   "type": "module",

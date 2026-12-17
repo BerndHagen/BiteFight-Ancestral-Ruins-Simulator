@@ -20,12 +20,24 @@ export const DEFAULT_OPTIONS = Object.freeze({
    */
   cultistTiming: "endOfRound",
   /**
-   * Blood Witch (T7) model. "noDirectOnEven": on even rounds no direct attack,
-   * 25% of raw attack to every enemy rearguard group. "splashOnEven": a normal
-   * attack every round, plus 25% of the damage dealt to every enemy rearguard
-   * group on even rounds. Both are community models.
+   * Blood Witch (T7) model, all community models:
+   * "rearTyped" (default): on even rounds no direct attack; every enemy
+   *   rearguard group takes 25% of units x attack, with type advantage and the
+   *   Revenant's aura applied (the model of ruins-helper.site and its German
+   *   port on feuser.biz).
+   * "rearRaw": the same without type and aura.
+   * "splashOnEven": a normal attack every round, plus 25% of the damage dealt
+   *   to every enemy rearguard group on even rounds.
    */
-  witchModel: "noDirectOnEven",
+  witchModel: "rearTyped",
+  /**
+   * Order of Wraith and Bonewing when both are alive with equal Speed. "rank":
+   * the general rule (Wraith, rank 6, first). "parity": the community rule that
+   * Bonewing goes first when your Bat Swarm and Banshee are both gone and the
+   * number of living groups (yours, the Cultist, the Bloated Corpse) is odd
+   * and at least 3. No recorded report decides it; the optimizer checks both.
+   */
+  bonewingWraithOrder: "rank",
   /** Function returning [0, 1). Only the Cultist uses it. */
   random: Math.random,
   /** Record a full action log. */
@@ -69,18 +81,25 @@ const ignoresTypes = (g) => has(g, "spectralWrath") || has(g, "swarm") || has(g,
  * this way (e.g. Banshee before Wraith before Bonewing before Vampire Thrall
  * before Revenant at Speed 4).
  */
-function attacksBefore(a, b) {
+function attacksBefore(a, b, ctx) {
   if (a.speed !== b.speed) return a.speed > b.speed;
   const ar = a.def.position === "rearguard";
   const br = b.def.position === "rearguard";
   if (ar !== br) return ar;
   if (a.side !== b.side) return a.side === PLAYER;
+  if (ctx.parityRound && isWraithBonewing(a, b)) {
+    ctx.orderAmbiguous = true;
+    if (ctx.parityRule) return a.unit === "bonewing";
+  }
   if (a.def.rank !== b.def.rank) return a.def.rank > b.def.rank;
   const au = unitsOf(a);
   const bu = unitsOf(b);
   if (au !== bu) return au > bu;
   return a.index < b.index;
 }
+
+const isWraithBonewing = (a, b) =>
+  (a.unit === "wraith" && b.unit === "bonewing") || (a.unit === "bonewing" && b.unit === "wraith");
 
 /**
  * Target choice: vanguard first (rearguard only once the vanguard is gone),
@@ -139,6 +158,7 @@ export function simulateBattle({ player, enemy, options = {} }) {
   const sideAlive = (s) => sides[s].some((g) => g.alive);
   let fallenGroups = 0;
   let cultistRolls = 0;
+  const orderCtx = { parityRule: opt.bonewingWraithOrder === "parity", parityRound: false, orderAmbiguous: false };
   let round = 0;
   let roundLog = null;
   let firstAttackOfRound = true;
@@ -181,13 +201,17 @@ export function simulateBattle({ player, enemy, options = {} }) {
     const mods = log ? [] : null;
     const count = unitsOf(attacker);
 
-    // Blood Witch, community model A: no direct attack on even rounds.
-    if (has(attacker, "bloodRain") && opt.witchModel === "noDirectOnEven" && round % 2 === 0) {
-      const raw = roundHalfUp(count * attacker.def.atk * 0.25);
+    // Blood Witch, community models: no direct attack on even rounds.
+    if (has(attacker, "bloodRain") && opt.witchModel !== "splashOnEven" && round % 2 === 0) {
+      const typed = opt.witchModel === "rearTyped";
+      const aura = typed && attacker.def.position === "rearguard" && foes.some((g) => g.alive && has(g, "dreadParalysis")) ? 0.85 : 1;
       for (const g of foes.filter((x) => x.alive && x.def.position === "rearguard")) {
+        const type = typed && !has(g, "swarm") ? typeMultiplier(attacker.def.type, g.def.type) : 1;
+        const dmg = roundHalfUp(count * attacker.def.atk * aura * 0.25 * type);
+        if (dmg <= 0) continue;
         const before = unitsOf(g);
-        applyDamage(g, raw, null, null);
-        log && roundLog.push(entry(attacker, g, raw, before, mods, "bloodRain"));
+        applyDamage(g, dmg, null, null);
+        log && roundLog.push(entry(attacker, g, dmg, before, [], "bloodRain"));
       }
       firstAttackOfRound = false;
       return;
@@ -256,6 +280,7 @@ export function simulateBattle({ player, enemy, options = {} }) {
       if (next) {
         const b2 = unitsOf(next);
         const m2 = log ? [] : null;
+        if (has(next, "giantsWrath")) next.hitsTaken++;
         applyDamage(next, overkill, attacker, m2);
         log && roundLog.push(entry(attacker, next, overkill, b2, m2, "overkill"));
       }
@@ -264,8 +289,13 @@ export function simulateBattle({ player, enemy, options = {} }) {
     if (overkill !== false && has(attacker, "lichSplash") && target.def.position !== "rearguard") {
       const rear = foes.filter((g) => g.alive && g.def.position === "rearguard");
       if (rear.length) {
-        const slowest = rear.reduce((x, y) => (y.speed < x.speed ? y : x));
-        const splash = roundHalfUp(damage * 0.5);
+        // Slowest rearguard group; ties go to the bigger group, then the lower rank.
+        const slowest = rear.reduce((x, y) => {
+          if (y.speed !== x.speed) return y.speed < x.speed ? y : x;
+          if (unitsOf(y) !== unitsOf(x)) return unitsOf(y) > unitsOf(x) ? y : x;
+          return y.def.rank < x.def.rank ? y : x;
+        });
+        const splash = Math.floor(damage * 0.5);
         const b3 = unitsOf(slowest);
         applyDamage(slowest, splash, null, null);
         log && roundLog.push(entry(attacker, slowest, splash, b3, [], "lichSplash"));
@@ -319,11 +349,18 @@ export function simulateBattle({ player, enemy, options = {} }) {
     roundLog = log ? [] : null;
     firstAttackOfRound = true;
     for (const g of all()) g.acted = false;
+    {
+      // Round-start condition of the community Wraith/Bonewing rule.
+      const alive = (side, unit) => sides[side].some((g) => g.alive && g.unit === unit);
+      const groups =
+        sides[PLAYER].filter((g) => g.alive).length + (alive(ENEMY, "cultist") ? 1 : 0) + (alive(ENEMY, "bloatedCorpse") ? 1 : 0);
+      orderCtx.parityRound = !alive(PLAYER, "t1") && !alive(PLAYER, "t4") && groups >= 3 && groups % 2 === 1;
+    }
 
     for (;;) {
       if (!sideAlive(PLAYER) || !sideAlive(ENEMY)) break;
       let next = null;
-      for (const g of all()) if (g.alive && !g.acted && (!next || attacksBefore(g, next))) next = g;
+      for (const g of all()) if (g.alive && !g.acted && (!next || attacksBefore(g, next, orderCtx))) next = g;
       if (!next) break;
       next.acted = true;
       attack(next);
@@ -386,6 +423,7 @@ export function simulateBattle({ player, enemy, options = {} }) {
     bloodLost,
     unitsLost,
     cultistRolls,
+    orderAmbiguous: orderCtx.orderAmbiguous,
     enemyHpFraction: enemyHpStart > 0 ? Math.min(1, enemyHpLeft / enemyHpStart) : 0,
     log,
   };

@@ -19,8 +19,9 @@ Apart from the Undead Cultist's random buff, a battle has no chance in it, so re
 
 Not yet confirmed in the game, and marked *unverified* in the interface:
 
-- **Tier 7 and Tier 8** (Blood Witch / Blood Moon Oracle, Rotmaw / Hellmaw): only their army strength (18 and 30) is visible before layer 70 and 90. The other values come from player tools.
+- **Tier 7 and Tier 8** (Blood Witch / Blood Moon Oracle, Rotmaw / Hellmaw): only their army strength (18 and 30) is visible before layer 70 and 90. The other values come from player tools ([ruins-helper.site](https://ruins-helper.site/) and its German port on [feuser.biz](https://www.feuser.biz/bitefight-wiki/ruinen-der-vorzeit/ruinen-der-vorzeit-strategie-tool)), which agree on every value.
 - **Lich** (deeper layers): stats and ability from player tools.
+- **Wraith vs. Bonewing order** once your Bat Swarm and Banshee are gone: a community rule no report covers yet. The optimizer accepts only armies that win under both orders.
 - English names of Tier 7/8 and of some werewolf units, until confirmed in the English client.
 
 **Have a battle report?** Especially one with Tier 7, Tier 8 or a Lich, or one the simulator gets wrong: [open a battle report issue](../../issues/new?template=battle-report.yml). Every report becomes a test.

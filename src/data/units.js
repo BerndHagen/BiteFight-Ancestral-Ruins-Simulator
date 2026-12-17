@@ -65,12 +65,12 @@ export const ABILITIES = {
   bloodRain: {
     name: "Blood Rain",
     text:
-      "Community model: on even rounds it makes no direct attack and instead deals 25% of its raw attack to every enemy rearguard group.",
+      "Community model: on every second round it makes no direct attack and instead deals 25% of its attack (units x attack, with type advantage) to every enemy rearguard group.",
     source: "community",
   },
   overkill: {
     name: "Overkill",
-    text: "Community model: ignores unit types; excess damage from a kill carries over once to the next target.",
+    text: "Community model: ignores type weaknesses; excess damage from a kill carries over once per round to the next target.",
     source: "community",
   },
   // Enemy abilities
