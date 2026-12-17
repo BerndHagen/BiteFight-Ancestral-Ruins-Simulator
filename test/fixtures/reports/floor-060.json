@@ -1,0 +1,784 @@
+{
+  "floor": 60,
+  "result": "victory",
+  "player": [
+    {
+      "unit": "t1",
+      "sent": 60,
+      "remaining": 44,
+      "lost": 16,
+      "bloodLost": 160
+    },
+    {
+      "unit": "t2",
+      "sent": 70,
+      "remaining": 4,
+      "lost": 66,
+      "bloodLost": 990
+    },
+    {
+      "unit": "t3",
+      "sent": 38,
+      "remaining": 36,
+      "lost": 2,
+      "bloodLost": 40
+    },
+    {
+      "unit": "t4",
+      "sent": 7,
+      "remaining": 0,
+      "lost": 7,
+      "bloodLost": 245
+    },
+    {
+      "unit": "t5",
+      "sent": 2,
+      "remaining": 0,
+      "lost": 2,
+      "bloodLost": 100
+    },
+    {
+      "unit": "t6",
+      "sent": 1,
+      "remaining": 1,
+      "lost": 0,
+      "bloodLost": 0
+    }
+  ],
+  "enemy": [
+    {
+      "unit": "skeleton",
+      "sent": 29,
+      "remaining": 0,
+      "lost": 29
+    },
+    {
+      "unit": "zombie",
+      "sent": 7,
+      "remaining": 0,
+      "lost": 7
+    },
+    {
+      "unit": "cultist",
+      "sent": 21,
+      "remaining": 0,
+      "lost": 21
+    },
+    {
+      "unit": "bonewing",
+      "sent": 18,
+      "remaining": 0,
+      "lost": 18
+    },
+    {
+      "unit": "bloatedCorpse",
+      "sent": 6,
+      "remaining": 0,
+      "lost": 6
+    },
+    {
+      "unit": "wraith",
+      "sent": 7,
+      "remaining": 0,
+      "lost": 7
+    },
+    {
+      "unit": "revenant",
+      "sent": 9,
+      "remaining": 0,
+      "lost": 9
+    },
+    {
+      "unit": "boneGiant",
+      "sent": 10,
+      "remaining": 0,
+      "lost": 10
+    }
+  ],
+  "rounds": [
+    {
+      "no": 1,
+      "actions": [
+        {
+          "no": 1,
+          "attacker": {
+            "side": "player",
+            "unit": "t1",
+            "name": "Fledermausschwarm"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "boneGiant",
+            "name": "Knochenkoloss"
+          },
+          "damage": 255,
+          "unitsBefore": 10,
+          "unitsAfter": 0,
+          "hpAfter": 0,
+          "killed": true,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "player",
+              "stat": "attack",
+              "value": "-50%"
+            },
+            {
+              "id": "quickStrike",
+              "side": "player",
+              "stat": "attack",
+              "value": "25%"
+            },
+            {
+              "id": "dreadParalysis",
+              "side": "player",
+              "stat": "attack",
+              "value": "-15%"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "attacker": {
+            "side": "player",
+            "unit": "t4",
+            "name": "Banshee"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "cultist",
+            "name": "Untoter Kultist"
+          },
+          "damage": 21,
+          "unitsBefore": 21,
+          "unitsAfter": 0,
+          "hpAfter": 0,
+          "killed": true,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "player",
+              "stat": "attack",
+              "value": "-50%"
+            },
+            {
+              "id": "dreadParalysis",
+              "side": "player",
+              "stat": "attack",
+              "value": "-15%"
+            },
+            {
+              "id": "deadlyWail",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "-25%"
+            }
+          ]
+        },
+        {
+          "no": 3,
+          "attacker": {
+            "side": "enemy",
+            "unit": "wraith",
+            "name": "Grabesschrecken"
+          },
+          "target": {
+            "side": "player",
+            "unit": "t2",
+            "name": "Ghul"
+          },
+          "damage": 135,
+          "unitsBefore": 70,
+          "unitsAfter": 43,
+          "hpAfter": 215,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "-50%"
+            },
+            {
+              "id": "spectralWrath",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "450%"
+            }
+          ]
+        },
+        {
+          "no": 4,
+          "attacker": {
+            "side": "enemy",
+            "unit": "bonewing",
+            "name": "Knochenschwinge"
+          },
+          "target": {
+            "side": "player",
+            "unit": "t5",
+            "name": "Totenbeschwörer"
+          },
+          "damage": 108,
+          "unitsBefore": 2,
+          "unitsAfter": 0,
+          "hpAfter": 0,
+          "killed": true,
+          "modifiers": []
+        },
+        {
+          "no": 5,
+          "attacker": {
+            "side": "player",
+            "unit": "t3",
+            "name": "Vampirsklave"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "bloatedCorpse",
+            "name": "Aufgeblähter Kadaver"
+          },
+          "damage": 455,
+          "unitsBefore": 6,
+          "unitsAfter": 0,
+          "hpAfter": 0,
+          "killed": true,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "player",
+              "stat": "attack",
+              "value": "50%"
+            },
+            {
+              "id": "killerInstinct",
+              "side": "player",
+              "stat": "attack",
+              "value": "33%"
+            },
+            {
+              "id": "putridDetonation",
+              "side": "player",
+              "stat": "health",
+              "value": "-12"
+            }
+          ]
+        },
+        {
+          "no": 6,
+          "attacker": {
+            "side": "enemy",
+            "unit": "revenant",
+            "name": "Wiedergänger"
+          },
+          "target": {
+            "side": "player",
+            "unit": "t2",
+            "name": "Ghul"
+          },
+          "damage": 36,
+          "unitsBefore": 43,
+          "unitsAfter": 36,
+          "hpAfter": 179,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "-50%"
+            }
+          ]
+        },
+        {
+          "no": 7,
+          "attacker": {
+            "side": "player",
+            "unit": "t6",
+            "name": "Gargoyle"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "zombie",
+            "name": "Zombie"
+          },
+          "damage": 18,
+          "unitsBefore": 7,
+          "unitsAfter": 5,
+          "hpAfter": 31,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "player",
+              "stat": "attack",
+              "value": "50%"
+            }
+          ]
+        },
+        {
+          "no": 8,
+          "attacker": {
+            "side": "enemy",
+            "unit": "skeleton",
+            "name": "Skelett"
+          },
+          "target": {
+            "side": "player",
+            "unit": "t2",
+            "name": "Ghul"
+          },
+          "damage": 44,
+          "unitsBefore": 36,
+          "unitsAfter": 27,
+          "hpAfter": 135,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "-50%"
+            }
+          ]
+        },
+        {
+          "no": 9,
+          "attacker": {
+            "side": "player",
+            "unit": "t2",
+            "name": "Ghul"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "zombie",
+            "name": "Zombie"
+          },
+          "damage": 81,
+          "unitsBefore": 5,
+          "unitsAfter": 7,
+          "hpAfter": 7,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "cheatedDeath",
+              "side": "enemy",
+              "stat": "health",
+              "value": "7"
+            }
+          ]
+        },
+        {
+          "no": 10,
+          "attacker": {
+            "side": "enemy",
+            "unit": "zombie",
+            "name": "Zombie"
+          },
+          "target": {
+            "side": "player",
+            "unit": "t2",
+            "name": "Ghul"
+          },
+          "damage": 7,
+          "unitsBefore": 27,
+          "unitsAfter": 26,
+          "hpAfter": 128,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "-50%"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "no": 2,
+      "actions": [
+        {
+          "no": 1,
+          "attacker": {
+            "side": "player",
+            "unit": "t1",
+            "name": "Fledermausschwarm"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "zombie",
+            "name": "Zombie"
+          },
+          "damage": 408,
+          "unitsBefore": 7,
+          "unitsAfter": 0,
+          "hpAfter": 0,
+          "killed": true,
+          "modifiers": [
+            {
+              "id": "dreadParalysis",
+              "side": "player",
+              "stat": "attack",
+              "value": "-15%"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "attacker": {
+            "side": "player",
+            "unit": "t4",
+            "name": "Banshee"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "bonewing",
+            "name": "Knochenschwinge"
+          },
+          "damage": 21,
+          "unitsBefore": 18,
+          "unitsAfter": 11,
+          "hpAfter": 33,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "player",
+              "stat": "attack",
+              "value": "-50%"
+            },
+            {
+              "id": "dreadParalysis",
+              "side": "player",
+              "stat": "attack",
+              "value": "-15%"
+            },
+            {
+              "id": "deadlyWail",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "-25%"
+            }
+          ]
+        },
+        {
+          "no": 3,
+          "attacker": {
+            "side": "enemy",
+            "unit": "wraith",
+            "name": "Grabesschrecken"
+          },
+          "target": {
+            "side": "player",
+            "unit": "t2",
+            "name": "Ghul"
+          },
+          "damage": 49,
+          "unitsBefore": 26,
+          "unitsAfter": 16,
+          "hpAfter": 79,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "-50%"
+            },
+            {
+              "id": "spectralWrath",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "100%"
+            }
+          ]
+        },
+        {
+          "no": 4,
+          "attacker": {
+            "side": "enemy",
+            "unit": "bonewing",
+            "name": "Knochenschwinge"
+          },
+          "target": {
+            "side": "player",
+            "unit": "t4",
+            "name": "Banshee"
+          },
+          "damage": 74,
+          "unitsBefore": 7,
+          "unitsAfter": 0,
+          "hpAfter": 0,
+          "killed": true,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "50%"
+            },
+            {
+              "id": "deadlyWail",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "-25%"
+            }
+          ]
+        },
+        {
+          "no": 5,
+          "attacker": {
+            "side": "player",
+            "unit": "t3",
+            "name": "Vampirsklave"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "skeleton",
+            "name": "Skelett"
+          },
+          "damage": 108,
+          "unitsBefore": 29,
+          "unitsAfter": 2,
+          "hpAfter": 8,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "player",
+              "stat": "attack",
+              "value": "-50%"
+            }
+          ]
+        },
+        {
+          "no": 6,
+          "attacker": {
+            "side": "enemy",
+            "unit": "revenant",
+            "name": "Wiedergänger"
+          },
+          "target": {
+            "side": "player",
+            "unit": "t2",
+            "name": "Ghul"
+          },
+          "damage": 36,
+          "unitsBefore": 16,
+          "unitsAfter": 9,
+          "hpAfter": 43,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "-50%"
+            }
+          ]
+        },
+        {
+          "no": 7,
+          "attacker": {
+            "side": "player",
+            "unit": "t6",
+            "name": "Gargoyle"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "skeleton",
+            "name": "Skelett"
+          },
+          "damage": 18,
+          "unitsBefore": 2,
+          "unitsAfter": 0,
+          "hpAfter": 0,
+          "killed": true,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "player",
+              "stat": "attack",
+              "value": "50%"
+            }
+          ]
+        },
+        {
+          "no": 8,
+          "attacker": {
+            "side": "player",
+            "unit": "t2",
+            "name": "Ghul"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "revenant",
+            "name": "Wiedergänger"
+          },
+          "damage": 27,
+          "unitsBefore": 9,
+          "unitsAfter": 7,
+          "hpAfter": 81,
+          "killed": false,
+          "modifiers": []
+        }
+      ]
+    },
+    {
+      "no": 3,
+      "actions": [
+        {
+          "no": 1,
+          "attacker": {
+            "side": "player",
+            "unit": "t1",
+            "name": "Fledermausschwarm"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "revenant",
+            "name": "Wiedergänger"
+          },
+          "damage": 408,
+          "unitsBefore": 7,
+          "unitsAfter": 0,
+          "hpAfter": 0,
+          "killed": true,
+          "modifiers": [
+            {
+              "id": "dreadParalysis",
+              "side": "player",
+              "stat": "attack",
+              "value": "-15%"
+            }
+          ]
+        },
+        {
+          "no": 2,
+          "attacker": {
+            "side": "enemy",
+            "unit": "wraith",
+            "name": "Grabesschrecken"
+          },
+          "target": {
+            "side": "player",
+            "unit": "t2",
+            "name": "Ghul"
+          },
+          "damage": 25,
+          "unitsBefore": 9,
+          "unitsAfter": 4,
+          "hpAfter": 18,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "-50%"
+            }
+          ]
+        },
+        {
+          "no": 3,
+          "attacker": {
+            "side": "enemy",
+            "unit": "bonewing",
+            "name": "Knochenschwinge"
+          },
+          "target": {
+            "side": "player",
+            "unit": "t1",
+            "name": "Fledermausschwarm"
+          },
+          "damage": 33,
+          "unitsBefore": 60,
+          "unitsAfter": 44,
+          "hpAfter": 87,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "enemy",
+              "stat": "attack",
+              "value": "-50%"
+            }
+          ]
+        },
+        {
+          "no": 4,
+          "attacker": {
+            "side": "player",
+            "unit": "t3",
+            "name": "Vampirsklave"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "bonewing",
+            "name": "Knochenschwinge"
+          },
+          "damage": 216,
+          "unitsBefore": 11,
+          "unitsAfter": 0,
+          "hpAfter": 0,
+          "killed": true,
+          "modifiers": []
+        },
+        {
+          "no": 5,
+          "attacker": {
+            "side": "player",
+            "unit": "t6",
+            "name": "Gargoyle"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "wraith",
+            "name": "Grabesschrecken"
+          },
+          "damage": 6,
+          "unitsBefore": 7,
+          "unitsAfter": 4,
+          "hpAfter": 8,
+          "killed": false,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "player",
+              "stat": "attack",
+              "value": "-50%"
+            }
+          ]
+        },
+        {
+          "no": 6,
+          "attacker": {
+            "side": "player",
+            "unit": "t2",
+            "name": "Ghul"
+          },
+          "target": {
+            "side": "enemy",
+            "unit": "wraith",
+            "name": "Grabesschrecken"
+          },
+          "damage": 18,
+          "unitsBefore": 4,
+          "unitsAfter": 0,
+          "hpAfter": 0,
+          "killed": true,
+          "modifiers": [
+            {
+              "id": "typeWeakness",
+              "side": "player",
+              "stat": "attack",
+              "value": "50%"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

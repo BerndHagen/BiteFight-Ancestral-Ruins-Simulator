@@ -1,0 +1,111 @@
+Gegner
+3
+Skelett
+3
+4
+12
+2
+Zombie
+2
+7
+4
+Passiv
+Wenn diese Meute das erste Mal in einem Kampf besiegt wird, werden alle Zombies mit jeweils 1 HP wiederbelebt.
+1
+Untoter Kultist
+5
+1
+14
+Passiv
+Falls diese Einheit am Ende der Runde noch am Leben ist, verstärkt sie den verursachten Schaden einer zufälligen eigenen Einheit um 10 % (mehrfach möglich).
+4
+Knochenschwinge
+6
+3
+16
+Passiv
+Greift wenn möglich immer die Nachhut an und umgeht dabei die Front. Fügt 20 % mehr Schaden zu, wenn diese Einheit in dieser Runde als erstes angreift.
+1
+Aufgeblähter Kadaver
+1
+10
+13
+Passiv
+Fügt bei Vernichtung der angreifenden Meute 20 % der HP der eigenen Meute als Schaden zu.
+4
+Grabesschrecken
+7
+2
+10
+Passiv
+Ist die Anzahl der Zieleinheiten mindestens doppelt so hoch wie die der eigenen, erhält diese Einheit für jede Verdopplung +50 % mehr Angriff.
+4
+Wiedergänger
+8
+12
+10
+Passiv
+Während diese Einheit lebt, verursacht deine Nachhut 15 % weniger Schaden.
+1
+Knochenkoloss
+10
+25
+7
+Passiv
+Erhält mit jedem erlittenen Angriff kumulativ 5 % Angriffsbonus für 1 Runde.
+2
+Brutmutter
+9
+18
+2
+Passiv
+Erzeugt am Ende jeder Runde 10 Einheiten Spinnenbrut. Jede dieser Einheiten verfügt über 1 Angriff, 1 HP und ein Tempo von 6.
+Leer
+Leer
+Truppenstärke: 0
+/ 630
+Eigene Einheiten
+5
+Fledermausschwarm
+8
+2
+Passiv
+Verursacht in der ersten Runde 25 % Extraschaden.
+0
+2
+Ghul
+3
+5
+Passiv
+Diese Meute erleidet stets 50 % weniger Schaden, unabhängig vom gegnerischen Einheitentyp.
+0
+4
+Vampirsklave
+6
+6
+Passiv
+Diese Einheit fügt Zielen mit einem Tempo-Wert unter 3 33 % mehr Schaden zu.
+0
+4
+Banshee
+7
+4
+Passiv
+Greift wenn möglich immer die Nachhut an und umgeht dabei die Front. Reduziert den Angriff der ersten getroffenen Meute für 1 Runde um 25 %.
+0
+2
+Totenbeschwörer
+9
+5
+Passiv
+Erhält für jede in diesem Kampf gefallene Meute +10 % Angriff.
+0
+3
+Gargoyle
+12
+12
+Passiv
+Reduziert bei erlittenem Angriff das Tempo der angreifenden Meute bis zum Ende des Kampfes um 2.
+0
+Nicht freigeschaltet
+Nicht freigeschaltet

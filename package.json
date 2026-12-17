@@ -1,0 +1,15 @@
+{
+  "name": "bitefight-ancestral-ruins-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Battle simulator and formation optimizer for the Ancestral Ruins in BiteFight.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "serve": "node tools/serve.mjs"
+  }
+}

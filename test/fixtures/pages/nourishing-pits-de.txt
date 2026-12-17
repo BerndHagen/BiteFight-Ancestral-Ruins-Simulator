@@ -1,0 +1,138 @@
+In den Brutgruben nehmen deine Abkömmlinge nur durch deine Essenz Gestalt an.
+Bereite deine Armee vor, bringe sie in Formation und stelle dich dem, was in den Ruinen auf dich lauert.
+Gesamte Truppenstärke:
+2,827
+hello
+hello
+hello
+hello
+hello
+Fledermausschwarm
+Rang I
+387
+153
+Schnellschlag
+8
+2
+5
+2
+Position: Nachhut
+Typ: Brachial
+Kosten: 10
+Zeit: 3m
++1
++10
+0
+Einheiten in Rekrutierung
+Nächste Einheit in
+hello
+hello
+hello
+hello
+hello
+Ghul
+Rang II
+108
+63
+Untote Resilienz
+3
+5
+2
+3
+Position: Front
+Typ: Brachial
+Kosten: 15
+Zeit: 5m
++1
++10
+35
+Einheiten in Rekrutierung
+Nächste Einheit in
+hello
+hello
+hello
+hello
+hello
+hello
+hello
+Vampirsklave
+Rang III
+353
+125
+Killerinstinkt
+6
+6
+4
+4
+Position: Front
+Typ: Okkult
+Kosten: 20
+Zeit: 10m
++1
++10
+0
+Einheiten in Rekrutierung
+Nächste Einheit in
+hello
+hello
+hello
+hello
+Banshee
+Rang IV
+6
+70
+Tödliches Wehklagen
+7
+4
+4
+7
+Position: Nachhut
+Typ: Monstrosität
+Kosten: 35
+Zeit: 15m
++1
++10
+1
+Einheiten in Rekrutierung
+Nächste Einheit in
+Totenbeschwörer
+Rang V
+26
+0
+Seelenernte
+9
+5
+2
+10
+Position: Nachhut
+Typ: Okkult
+Kosten: 50
+Zeit: 20m
++1
++10
+0
+Einheiten in Rekrutierung
+Nächste Einheit in
+hello
+hello
+hello
+Gargoyle
+Rang VI
+1
+12
+Aura des Grauens
+12
+12
+3
+15
+Position: Front
+Typ: Monstrosität
+Kosten: 75
+Zeit: 30m
++1
++10
+0
+Einheiten in Rekrutierung
+Nächste Einheit in
+Schließe Ebene 70 ab, um diese Einheit freizuschalten.
+Schließe Ebene 90 ab, um diese Einheit freizuschalten.

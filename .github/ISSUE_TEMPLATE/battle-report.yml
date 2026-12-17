@@ -1,0 +1,36 @@
+name: Battle report
+description: Share a battle from the Ancestral Ruins so the simulator can be checked against it.
+title: "Battle report: layer "
+labels: ["battle report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports with **Tier 7 or Tier 8 units, a Lich**, or a result the simulator gets wrong help most. Every report becomes an automated test.
+  - type: input
+    id: layer
+    attributes:
+      label: Layer
+      placeholder: "e.g. 74"
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Game language
+      options: [English, German, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Battle report
+      description: |
+        Open the report under Battle Reports in the Crimson Sanctum and save the page (Ctrl+S, "Webpage, HTML only"), then attach the file here. Or press Ctrl+A, Ctrl+C on the report and paste the text.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What differs from the simulator?
+      description: Optional. For example "the simulator predicts 3 Gargoyles lost, the game lost 4".

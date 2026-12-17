@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ancestral Ruins Simulator | BiteFight battle planner</title>
+<meta name="description" content="Battle simulator and army optimizer for the Ancestral Ruins in BiteFight. Enter a layer's enemies, get the army that wins with the least Blood Essence lost. Replays real battle reports action by action.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d0809">
+<link rel="icon" type="image/png" href="assets/icons/blood-essence.png">
+<link rel="stylesheet" href="styles/app.css">
+</head>
+<body>
+<a class="skip" href="#workspace">Skip to the planner</a>
+
+<header class="topbar">
+  <div class="brand">
+    <img src="assets/icons/blood-vial.png" alt="" width="22" height="40">
+    <div>
+      <h1>Ancestral Ruins Simulator</h1>
+      <p>BiteFight · Crimson Sanctum battle planner</p>
+    </div>
+  </div>
+  <div class="topbar-controls">
+    <div class="segmented" role="radiogroup" aria-label="Race">
+      <button type="button" role="radio" data-race="vampire" aria-checked="true">Vampire</button>
+      <button type="button" role="radio" data-race="werewolf" aria-checked="false">Werewolf</button>
+    </div>
+    <label class="inline-field">Layer <input id="layer" type="number" min="1" max="999" inputmode="numeric"></label>
+  </div>
+  <nav class="topbar-links" aria-label="Help">
+    <a href="#rules">Rules &amp; accuracy</a>
+    <a href="#how">How to use</a>
+    <a id="repo-link" href="https://github.com/BerndHagen/BiteFight-Ancestral-Ruins-Simulator" rel="noopener">Source</a>
+  </nav>
+</header>
+
+<main id="workspace" class="workspace">
+  <section class="panel enemy-panel" aria-labelledby="enemy-title">
+    <header class="panel-head">
+      <h2 id="enemy-title">Enemy formation</h2>
+      <div class="panel-actions">
+        <button type="button" class="btn" data-open-import="layer" title="Paste the text of a layer page copied from the game">Paste from game</button>
+        <button type="button" class="btn ghost" id="example-enemy" title="Load the layer 62 formation as an example">Example</button>
+        <button type="button" class="btn ghost" id="clear-enemy">Clear</button>
+      </div>
+    </header>
+    <div class="grid-table enemy-table" role="table" aria-label="Enemy units and counts">
+      <div class="gt-head" role="row">
+        <span role="columnheader">Unit</span>
+        <span role="columnheader" class="c" title="Type">Type</span>
+        <span role="columnheader" title="Position">Row</span>
+        <span role="columnheader" class="r"><img src="assets/icons/attack.png" alt="Attack" title="Attack"></span>
+        <span role="columnheader" class="r"><img src="assets/icons/health.png" alt="HP" title="HP per unit"></span>
+        <span role="columnheader" class="r"><img src="assets/icons/speed.png" alt="Speed" title="Speed"></span>
+        <span role="columnheader" class="r"><img src="assets/icons/army-strength.png" alt="Army strength" title="Army strength per unit"></span>
+        <span role="columnheader" class="r">Count</span>
+      </div>
+      <div id="enemy-rows" role="rowgroup"></div>
+    </div>
+    <footer class="panel-foot">
+      <div class="cap-line">
+        <span>Layer army strength</span>
+        <strong id="cap-value">0</strong>
+        <span class="muted" title="The cap of a layer equals the army strength of its enemy formation (checked on layers 61 and 62).">= sum of enemy army strength</span>
+      </div>
+      <label class="inline-field small">In-game cap <input id="game-cap" type="number" min="0" placeholder="optional" inputmode="numeric"></label>
+      <p id="cap-warning" class="warning" hidden></p>
+    </footer>
+  </section>
+
+  <section class="panel army-panel" aria-labelledby="army-title">
+    <header class="panel-head">
+      <h2 id="army-title">Your army</h2>
+      <div class="panel-actions">
+        <button type="button" class="btn" data-open-import="pits" title="Paste the text of the Nourishing Pits page to fill in the units you have ready">Paste units ready</button>
+        <button type="button" class="btn ghost" id="clear-send">Clear army</button>
+      </div>
+    </header>
+    <div class="grid-table army-table" role="table" aria-label="Your units">
+      <div class="gt-head" role="row">
+        <span role="columnheader">Unit</span>
+        <span role="columnheader" class="c">Type</span>
+        <span role="columnheader">Row</span>
+        <span role="columnheader" class="r"><img src="assets/icons/attack.png" alt="Attack" title="Attack"></span>
+        <span role="columnheader" class="r"><img src="assets/icons/health.png" alt="HP" title="HP per unit"></span>
+        <span role="columnheader" class="r"><img src="assets/icons/speed.png" alt="Speed" title="Speed"></span>
+        <span role="columnheader" class="r"><img src="assets/icons/army-strength.png" alt="Army strength" title="Army strength per unit"></span>
+        <span role="columnheader" class="r"><img src="assets/icons/blood-cost.png" alt="Blood Essence" title="Blood Essence per unit"></span>
+        <span role="columnheader" class="r" title="Units ready in the Nourishing Pits. Leave empty if you do not want a limit.">Ready</span>
+        <span role="columnheader" class="c" title="Let the optimizer use this unit">Use</span>
+        <span role="columnheader" class="r" title="Units you send into this battle">Send</span>
+      </div>
+      <div id="army-rows" role="rowgroup"></div>
+    </div>
+    <footer class="panel-foot">
+      <div class="meter" id="strength-meter" role="meter" aria-label="Army strength used" aria-valuemin="0">
+        <div class="meter-bar"><i></i></div>
+        <div class="meter-text"><span>Army strength</span><strong id="strength-used">0 / 0</strong></div>
+      </div>
+      <div class="cap-line"><span>Blood Essence sent</span><strong id="committed">0</strong></div>
+    </footer>
+  </section>
+
+  <section class="panel results-panel" aria-labelledby="results-title">
+    <header class="panel-head">
+      <h2 id="results-title">Battle plan</h2>
+      <div class="panel-actions">
+        <button type="button" class="btn ghost" id="copy-link" title="Copy a link with this layer and army">Copy link</button>
+      </div>
+    </header>
+    <div class="command">
+      <div class="command-fields">
+        <label class="stack-field">Optimize for
+          <select id="objective">
+            <option value="blood">Least Blood Essence lost</option>
+            <option value="units">Fewest units lost</option>
+          </select>
+        </label>
+        <label class="stack-field">Search
+          <select id="depth"></select>
+        </label>
+      </div>
+      <div class="command-run">
+        <button type="button" class="btn primary" id="optimize"><span>Find best army</span><kbd>Ctrl+Enter</kbd></button>
+        <button type="button" class="btn ghost" id="cancel" hidden>Cancel</button>
+      </div>
+      <div class="progress" id="progress" hidden>
+        <div class="progress-bar"><i></i></div>
+        <p id="progress-text" aria-live="polite"></p>
+      </div>
+      <p id="status" class="status" aria-live="polite"></p>
+    </div>
+    <div class="result-cards">
+      <div id="recommended" class="result-card" hidden></div>
+      <div id="current" class="result-card"></div>
+    </div>
+  </section>
+
+  <section class="panel log-panel" aria-labelledby="log-title">
+    <header class="panel-head">
+      <h2 id="log-title">Battle log</h2>
+      <div class="panel-actions">
+        <div class="segmented small" role="radiogroup" aria-label="Battle to show">
+          <button type="button" role="radio" data-log="current" aria-checked="true">Your army</button>
+          <button type="button" role="radio" data-log="recommended" aria-checked="false" disabled>Recommended</button>
+        </div>
+      </div>
+    </header>
+    <div id="battle-log" class="battle-log"></div>
+  </section>
+
+  <section class="panel info-panel" id="how" aria-labelledby="how-title">
+    <header class="panel-head"><h2 id="how-title">How to use</h2></header>
+    <ol class="steps">
+      <li><b>Enter the enemy formation.</b> Open the layer in the Ancestral Ruins, press <kbd>Ctrl+A</kbd> and <kbd>Ctrl+C</kbd>, then use <i>Paste from game</i>. Or type the counts.</li>
+      <li><b>Enter your units ready.</b> Same on the Nourishing Pits page with <i>Paste units ready</i>. Leave a field empty for no limit; untick <i>Use</i> to keep a unit out.</li>
+      <li><b>Find best army.</b> The optimizer plays tens of thousands of battles and shows the army that wins with the least loss. <i>Send this army</i> copies it into <i>Send</i>.</li>
+      <li><b>Check the battle log</b>, then set the same army in the game. Every number in the log is computed exactly as the game does.</li>
+    </ol>
+  </section>
+
+  <section class="panel info-panel" id="rules" aria-labelledby="rules-title">
+    <header class="panel-head"><h2 id="rules-title">Rules &amp; accuracy</h2></header>
+    <div class="rules" id="rules-body"></div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <p>Fan-made tool, not affiliated with or endorsed by Gameforge. BiteFight and all game images are © Gameforge Productions GmbH. Code under the MIT License.</p>
+</footer>
+
+<dialog id="import-dialog" aria-labelledby="import-title">
+  <form method="dialog" class="dialog-body">
+    <h2 id="import-title">Paste from game</h2>
+    <p id="import-help" class="muted"></p>
+    <textarea id="import-text" rows="10" spellcheck="false" aria-label="Copied page text"></textarea>
+    <p id="import-result" class="status" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn primary" id="import-apply">Import</button>
+      <button type="submit" class="btn ghost" value="cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+<script type="module" src="src/app/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# Third-party material
+
+## BiteFight game images
+
+The files in `assets/` (unit portraits, enemy portraits and interface icons) are taken from the BiteFight game client. They are © Gameforge Productions GmbH. BiteFight is a trademark of Gameforge.
+
+They are included only so players can recognise the units they see in the game. They are **not** licensed under this project's MIT License, and you may not reuse them under it. If you are the rights holder and want them removed, please open an issue and they will be taken out.
+
+## Game data
+
+Unit statistics, ability texts and battle mechanics describe the game's behaviour. They were read from the game client, from battle reports, and, where marked *community* in `src/data/units.js`, from player discussion on the official BiteFight forum and from player-made tools.

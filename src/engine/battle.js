@@ -1,0 +1,404 @@
+// Ancestral Ruins battle engine.
+//
+// The rules below reproduce every action of the recorded battle reports in
+// test/fixtures/reports exactly (attacker, target, damage, units, remaining
+// HP). Each rule names the evidence it rests on.
+//
+// The battle is deterministic except for the Undead Cultist, whose buff goes
+// to a random ally. Pass a seeded `random` to make that reproducible.
+
+import { PLAYER_UNITS, ENEMY_UNITS, typeMultiplier } from "../data/units.js";
+
+export const DEFAULT_OPTIONS = Object.freeze({
+  /** Round limit. A battle still running after it counts as a defeat. */
+  maxRounds: 50,
+  /**
+   * When the Undead Cultist hands out its buff. "endOfRound" follows the
+   * client's ability text; "whenHit" follows a community observation that it
+   * fires whenever the Cultist survives a hit. Not yet decided by a recorded
+   * report.
+   */
+  cultistTiming: "endOfRound",
+  /**
+   * Blood Witch (T7) model. "noDirectOnEven": on even rounds no direct attack,
+   * 25% of raw attack to every enemy rearguard group. "splashOnEven": a normal
+   * attack every round, plus 25% of the damage dealt to every enemy rearguard
+   * group on even rounds. Both are community models.
+   */
+  witchModel: "noDirectOnEven",
+  /** Function returning [0, 1). Only the Cultist uses it. */
+  random: Math.random,
+  /** Record a full action log. */
+  log: false,
+});
+
+const PLAYER = 0;
+const ENEMY = 1;
+
+// Half-up rounding as the client does it (40.5 -> 41, 178.5 -> 179). The
+// epsilon absorbs binary floating-point noise such as 65.45000000000002.
+const roundHalfUp = (x) => Math.floor(x + 0.5 + 1e-9);
+
+function makeGroup(def, unit, side, count, index) {
+  return {
+    unit,
+    def,
+    side,
+    index,
+    n0: count,
+    unitHp: def.hp,
+    pool: count * def.hp,
+    speed: def.speed,
+    acted: false,
+    revived: false,
+    wailRound: 0,
+    hitsTaken: 0, // Bone Giant stacks
+    damageBuff: 0, // Undead Cultist stacks, +0.10 each
+    alive: count > 0,
+  };
+}
+
+const unitsOf = (g) => (g.pool <= 0 ? 0 : Math.ceil(g.pool / g.unitHp));
+const has = (g, ability) => g.def.abilities.includes(ability);
+const ignoresTypes = (g) => has(g, "spectralWrath") || has(g, "swarm") || has(g, "overkill");
+
+/**
+ * Attack order, re-evaluated before every attack: Speed (high first),
+ * rearguard before vanguard, your units before enemy units, higher rank,
+ * bigger group, then input order. Every tie in the recorded reports resolves
+ * this way (e.g. Banshee before Wraith before Bonewing before Vampire Thrall
+ * before Revenant at Speed 4).
+ */
+function attacksBefore(a, b) {
+  if (a.speed !== b.speed) return a.speed > b.speed;
+  const ar = a.def.position === "rearguard";
+  const br = b.def.position === "rearguard";
+  if (ar !== br) return ar;
+  if (a.side !== b.side) return a.side === PLAYER;
+  if (a.def.rank !== b.def.rank) return a.def.rank > b.def.rank;
+  const au = unitsOf(a);
+  const bu = unitsOf(b);
+  if (au !== bu) return au > bu;
+  return a.index < b.index;
+}
+
+/**
+ * Target choice: vanguard first (rearguard only once the vanguard is gone),
+ * except for units that go for the rearguard. Within the row: lowest Speed,
+ * then most units, then lowest rank. Confirmed e.g. by Bat Swarm choosing a
+ * Bone Giant group of 8 over a Bloated Corpse group of 6 (both Speed 1) and
+ * the Vampire Thrall choosing the Bloated Corpse at 4 vs 4 units.
+ */
+function chooseTarget(attacker, foes) {
+  const living = foes.filter((g) => g.alive);
+  if (!living.length) return null;
+  const rear = living.filter((g) => g.def.position === "rearguard");
+  const van = living.filter((g) => g.def.position !== "rearguard");
+  const goesRear = has(attacker, "deadlyWail") || has(attacker, "diveAttack");
+  const row = goesRear && rear.length ? rear : van.length ? van : rear;
+  let best = row[0];
+  for (let i = 1; i < row.length; i++) {
+    const g = row[i];
+    if (g.speed !== best.speed) {
+      if (g.speed < best.speed) best = g;
+      continue;
+    }
+    const gu = unitsOf(g);
+    const bu = unitsOf(best);
+    if (gu !== bu) {
+      if (gu > bu) best = g;
+      continue;
+    }
+    if (g.def.rank < best.def.rank) best = g;
+  }
+  return best;
+}
+
+/**
+ * Simulates one battle.
+ *
+ * @param {{ player: Record<string, number>, enemy: Record<string, number>, options?: Partial<typeof DEFAULT_OPTIONS> }} input
+ */
+export function simulateBattle({ player, enemy, options = {} }) {
+  const opt = { ...DEFAULT_OPTIONS, ...options };
+  const sides = [[], []];
+  let index = 0;
+  for (const [unit, count] of Object.entries(player)) {
+    const def = PLAYER_UNITS[unit];
+    if (!def) throw new Error(`Unknown player unit: ${unit}`);
+    if (count > 0) sides[PLAYER].push(makeGroup(def, unit, PLAYER, count, index++));
+  }
+  for (const [unit, count] of Object.entries(enemy)) {
+    const def = ENEMY_UNITS[unit];
+    if (!def) throw new Error(`Unknown enemy unit: ${unit}`);
+    if (count > 0) sides[ENEMY].push(makeGroup(def, unit, ENEMY, count, index++));
+  }
+
+  const log = opt.log ? [] : null;
+  const all = () => sides[PLAYER].concat(sides[ENEMY]);
+  const sideAlive = (s) => sides[s].some((g) => g.alive);
+  let fallenGroups = 0;
+  let cultistRolls = 0;
+  let round = 0;
+  let roundLog = null;
+  let firstAttackOfRound = true;
+
+  const enemyHpStart = sides[ENEMY].reduce((s, g) => s + g.pool, 0);
+
+  /** Applies damage and handles death, revival and death triggers. */
+  function applyDamage(target, amount, killer, mods) {
+    target.pool -= amount;
+    if (target.pool > 0) return false;
+    const overkill = -target.pool;
+    target.pool = 0;
+    if (has(target, "cheatedDeath") && !target.revived) {
+      // The client restores the original unit count at 1 HP each.
+      target.revived = true;
+      target.unitHp = 1;
+      target.pool = target.n0;
+      mods?.push({ id: "cheatedDeath", side: target.side, stat: "health", value: target.n0 });
+      return false;
+    }
+    target.alive = false;
+    fallenGroups++;
+    if (killer && has(target, "putridDetonation")) {
+      // 20% of the group's starting HP, as reported (15 corpses -> 30).
+      const blast = Math.round(0.2 * target.n0 * target.def.hp);
+      mods?.push({ id: "putridDetonation", side: killer.side, stat: "health", value: -blast });
+      killer.pool = Math.max(0, killer.pool - blast);
+      if (killer.pool === 0 && killer.alive) {
+        killer.alive = false;
+        fallenGroups++;
+      }
+    }
+    return overkill;
+  }
+
+  function attack(attacker) {
+    const foes = sides[1 - attacker.side];
+    const target = chooseTarget(attacker, foes);
+    if (!target) return;
+    const mods = log ? [] : null;
+    const count = unitsOf(attacker);
+
+    // Blood Witch, community model A: no direct attack on even rounds.
+    if (has(attacker, "bloodRain") && opt.witchModel === "noDirectOnEven" && round % 2 === 0) {
+      const raw = roundHalfUp(count * attacker.def.atk * 0.25);
+      for (const g of foes.filter((x) => x.alive && x.def.position === "rearguard")) {
+        const before = unitsOf(g);
+        applyDamage(g, raw, null, null);
+        log && roundLog.push(entry(attacker, g, raw, before, mods, "bloodRain"));
+      }
+      firstAttackOfRound = false;
+      return;
+    }
+
+    let m;
+    if (has(target, "undeadResilience")) {
+      m = 0.5; // replaces the type multiplier, whatever the attacker
+      mods?.push({ id: "typeWeakness", side: attacker.side, value: -0.5, shield: true });
+    } else if (ignoresTypes(attacker) || has(target, "swarm")) {
+      // Spiderlings are typeless in both directions: Spiderlings deal neutral
+      // damage and Occult Thralls hit them for exactly units x attack
+      // (layer 61, round 4).
+      m = 1;
+    } else {
+      m = typeMultiplier(attacker.def.type, target.def.type);
+      if (m !== 1) mods?.push({ id: "typeWeakness", side: attacker.side, value: m - 1 });
+    }
+    const mul = (id, f, side = attacker.side) => {
+      m *= f;
+      mods?.push({ id, side, value: +(f - 1).toFixed(4) });
+    };
+
+    if (has(attacker, "quickStrike") && round === 1) mul("quickStrike", 1.25);
+    if (attacker.def.position === "rearguard") {
+      const aura = foes.some((g) => g.alive && has(g, "dreadParalysis"));
+      if (aura) mul("dreadParalysis", 0.85);
+    }
+    // Uses the target's base Speed: a Wraith slowed from 4 to 2 by a Gargoyle
+    // took no Killer Instinct bonus (layer 61, round 3, action 5).
+    if (has(attacker, "killerInstinct") && target.def.speed < 3) mul("killerInstinct", 1.33);
+    if (attacker.wailRound === round) mul("deadlyWail", 0.75, target.side);
+    if (has(attacker, "soulHarvest") && fallenGroups > 0) mul("soulHarvest", 1 + 0.1 * fallenGroups);
+    if (has(attacker, "diveAttack") && firstAttackOfRound) mul("diveAttack", 1.2);
+    if (has(attacker, "spectralWrath")) {
+      const k = Math.floor(unitsOf(target) / Math.max(1, count)) - 1;
+      if (k >= 1) mul("spectralWrath", 1 + 0.5 * k);
+    }
+    if (has(attacker, "giantsWrath") && attacker.hitsTaken > 0) mul("giantsWrath", 1 + 0.05 * attacker.hitsTaken);
+    if (attacker.damageBuff > 0) mul("cultRitual", 1 + attacker.damageBuff);
+
+    const damage = roundHalfUp(count * attacker.def.atk * m);
+    const before = unitsOf(target);
+    firstAttackOfRound = false;
+    if (has(attacker, "giantsWrath")) attacker.hitsTaken = 0;
+
+    // Direct-attack reactions happen whether or not the target survives.
+    if (has(target, "giantsWrath")) target.hitsTaken++;
+    if (has(target, "auraOfDread")) {
+      attacker.speed -= 2;
+      mods?.push({ id: "auraOfDread", side: attacker.side, stat: "speed", value: -2 });
+    }
+    if (has(attacker, "deadlyWail")) {
+      target.wailRound = round;
+      // The client lists the debuff it applies on the Banshee's own action.
+      mods?.push({ id: "deadlyWail", side: target.side, value: -0.25, applied: true });
+    }
+
+    const overkill = applyDamage(target, damage, attacker, mods);
+    log && roundLog.push(entry(attacker, target, damage, before, mods));
+
+    if (target.alive && has(target, "cultRitual") && opt.cultistTiming === "whenHit") cultistBuff(target);
+
+    if (overkill !== false && overkill > 0 && has(attacker, "overkill") && attacker.alive) {
+      const next = chooseTarget(attacker, foes);
+      if (next) {
+        const b2 = unitsOf(next);
+        const m2 = log ? [] : null;
+        applyDamage(next, overkill, attacker, m2);
+        log && roundLog.push(entry(attacker, next, overkill, b2, m2, "overkill"));
+      }
+    }
+
+    if (overkill !== false && has(attacker, "lichSplash") && target.def.position !== "rearguard") {
+      const rear = foes.filter((g) => g.alive && g.def.position === "rearguard");
+      if (rear.length) {
+        const slowest = rear.reduce((x, y) => (y.speed < x.speed ? y : x));
+        const splash = roundHalfUp(damage * 0.5);
+        const b3 = unitsOf(slowest);
+        applyDamage(slowest, splash, null, null);
+        log && roundLog.push(entry(attacker, slowest, splash, b3, [], "lichSplash"));
+      }
+    }
+
+    if (has(attacker, "bloodRain") && opt.witchModel === "splashOnEven" && round % 2 === 0) {
+      const splash = roundHalfUp(damage * 0.25);
+      for (const g of foes.filter((x) => x.alive && x.def.position === "rearguard")) {
+        const b4 = unitsOf(g);
+        applyDamage(g, splash, null, null);
+        log && roundLog.push(entry(attacker, g, splash, b4, [], "bloodRain"));
+      }
+    }
+  }
+
+  function cultistBuff(cultist) {
+    const allies = sides[cultist.side].filter((g) => g.alive);
+    if (!allies.length) return;
+    cultistRolls++;
+    const pick = allies[Math.min(allies.length - 1, Math.floor(opt.random() * allies.length))];
+    pick.damageBuff += 0.1;
+    log &&
+      roundLog.push({
+        type: "buff",
+        side: cultist.side === PLAYER ? "player" : "enemy",
+        source: cultist.unit,
+        target: pick.unit,
+        value: 0.1,
+        total: +pick.damageBuff.toFixed(2),
+      });
+  }
+
+  function entry(attacker, target, damage, before, mods, via) {
+    return {
+      type: "attack",
+      via: via ?? null,
+      attacker: { side: attacker.side === PLAYER ? "player" : "enemy", unit: attacker.unit },
+      target: { side: target.side === PLAYER ? "player" : "enemy", unit: target.unit },
+      damage,
+      unitsBefore: before,
+      unitsAfter: unitsOf(target),
+      hpAfter: target.pool,
+      killed: !target.alive,
+      modifiers: mods ?? [],
+    };
+  }
+
+  let result = "defeat";
+  for (round = 1; round <= opt.maxRounds; round++) {
+    roundLog = log ? [] : null;
+    firstAttackOfRound = true;
+    for (const g of all()) g.acted = false;
+
+    for (;;) {
+      if (!sideAlive(PLAYER) || !sideAlive(ENEMY)) break;
+      let next = null;
+      for (const g of all()) if (g.alive && !g.acted && (!next || attacksBefore(g, next))) next = g;
+      if (!next) break;
+      next.acted = true;
+      attack(next);
+    }
+
+    if (sideAlive(PLAYER) && sideAlive(ENEMY)) {
+      // End of round: Cultist ritual, then Broodmother spawns.
+      for (const side of [PLAYER, ENEMY]) {
+        for (const g of sides[side].slice()) {
+          if (!g.alive) continue;
+          if (has(g, "cultRitual") && opt.cultistTiming === "endOfRound") cultistBuff(g);
+          if (has(g, "broodSpawn")) spawnSpiderlings(side);
+        }
+      }
+    }
+
+    log && log.push({ round, actions: roundLog });
+    if (!sideAlive(ENEMY) || !sideAlive(PLAYER)) {
+      result = sideAlive(PLAYER) && !sideAlive(ENEMY) ? "victory" : "defeat";
+      break;
+    }
+  }
+  const rounds = Math.min(round, opt.maxRounds);
+
+  function spawnSpiderlings(side) {
+    const def = ENEMY_UNITS.spiderling;
+    let brood = sides[side].find((g) => g.unit === "spiderling" && g.alive);
+    if (!brood) {
+      brood = makeGroup(def, "spiderling", side, 0, index++);
+      brood.alive = true;
+      sides[side].push(brood);
+    }
+    brood.n0 += 10;
+    brood.pool += 10 * def.hp;
+    log && roundLog.push({ type: "spawn", side: side === PLAYER ? "player" : "enemy", unit: "spiderling", count: 10 });
+  }
+
+  const losses = {};
+  const survivors = {};
+  for (const g of sides[PLAYER]) {
+    const left = result === "victory" ? unitsOf(g) : 0;
+    survivors[g.unit] = left;
+    losses[g.unit] = g.n0 - left;
+  }
+  let bloodLost = 0;
+  let unitsLost = 0;
+  for (const [unit, n] of Object.entries(losses)) {
+    bloodLost += n * PLAYER_UNITS[unit].blood;
+    unitsLost += n;
+  }
+  // Remaining enemy HP, Spiderlings included, relative to the starting
+  // formation. Used to rank defeats by how close they came.
+  const enemyHpLeft = sides[ENEMY].reduce((s, g) => s + g.pool, 0);
+
+  return {
+    result,
+    rounds,
+    losses,
+    survivors,
+    bloodLost,
+    unitsLost,
+    cultistRolls,
+    enemyHpFraction: enemyHpStart > 0 ? Math.min(1, enemyHpLeft / enemyHpStart) : 0,
+    log,
+  };
+}
+
+/** Deterministic PRNG (mulberry32) for reproducible Cultist rolls. */
+export function seededRandom(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
