@@ -20,7 +20,8 @@ const esc = (s) =>
 
 /** Resolves an asset path; the single-file build maps paths to data URIs. */
 const asset = (path) => globalThis.__ASSETS__?.[path] ?? path;
-const HAS_ENEMY_PORTRAIT = new Set(["skeleton", "zombie", "cultist", "bonewing", "bloatedCorpse", "wraith", "revenant", "boneGiant", "broodmother"]);
+// Spiderlings use the Broodmother's portrait, as in the game.
+const ENEMY_PORTRAIT = { spiderling: "broodmother" };
 
 let state = defaultState();
 
@@ -32,9 +33,7 @@ function portrait(id, side, size = "") {
   if (side === "player") {
     return `<img class="${cls}" src="${asset(`assets/units/${state.race}/${id}.jpg`)}" alt="" loading="lazy">`;
   }
-  if (HAS_ENEMY_PORTRAIT.has(id)) return `<img class="${cls}" src="${asset(`assets/enemies/${id}.jpg`)}" alt="" loading="lazy">`;
-  const initials = ENEMY_UNITS[id].name.split(" ").map((w) => w[0]).join("").slice(0, 2);
-  return `<span class="${cls} placeholder" aria-hidden="true">${esc(initials)}</span>`;
+  return `<img class="${cls}" src="${asset(`assets/enemies/${ENEMY_PORTRAIT[id] ?? id}.jpg`)}" alt="" loading="lazy">`;
 }
 
 const typeIcon = (type) =>

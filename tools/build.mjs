@@ -74,6 +74,9 @@ function assetMap() {
 const scriptSafe = (code) => code.replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!--");
 
 const assets = assetMap();
+// Scripts look up portraits and icons by path; page-only images (the
+// background) are inlined where the page uses them and nowhere else.
+const scriptAssets = Object.fromEntries(Object.entries(assets).filter(([path]) => !path.startsWith("assets/backgrounds/")));
 let html = readFileSync(join(root, "index.html"), "utf8");
 const css = readFileSync(join(root, "styles/app.css"), "utf8");
 const app = bundle("src/app/main.js");
@@ -88,7 +91,7 @@ html = html.replace(
   /<script type="module" src="src\/app\/main\.js"><\/script>/,
   () =>
     `<script type="text/plain" id="worker-source">${scriptSafe(worker)}</script>\n` +
-    `<script>window.__ASSETS__ = ${JSON.stringify(assets)};</script>\n` +
+    `<script>window.__ASSETS__ = ${JSON.stringify(scriptAssets)};</script>\n` +
     `<script>\n${scriptSafe(app)}</script>`
 );
 html = html.replace("<head>", `<head>\n<!-- Ancestral Ruins Simulator ${pkg.version}. Built file; edit the sources instead. -->`);
