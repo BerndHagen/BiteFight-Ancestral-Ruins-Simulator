@@ -67,3 +67,24 @@ test("the optimizer scores an ambiguous order with the worse of both outcomes", 
   const both = ["rank", "parity"].map((o) => simulateBattle({ player: { t3: 30 }, enemy, options: { bonewingWraithOrder: o } }).bloodLost);
   assert.ok(e.bloodLost >= Math.max(...both));
 });
+
+test("layer 2, Italian client (forum post #375, 2 Sep 2026): every action visible in the screenshot matches", () => {
+  // Mister Y posted part of a real battle report as a screenshot; the army
+  // and enemies are given in the post. Visible: round 1 actions 4-5 and
+  // round 2 actions 1-3 (damage, units before -> after, HP left).
+  // https://forum.bitefight.gameforge.com/forum/thread/12810-ancestral-ruins-combo-making/?pageNo=19
+  const sim = simulateBattle({
+    player: { t1: 4, t4: 1, t6: 1 },
+    enemy: { skeleton: 3, zombie: 9, cultist: 3 },
+    options: { log: true },
+  });
+  const row = (round, i) => {
+    const a = attacks(sim, round)[i - 1];
+    return [`${a.attacker.unit}>${a.target.unit}`, a.damage, `${a.unitsBefore}->${a.unitsAfter}`, a.hpAfter];
+  };
+  assert.deepEqual(row(1, 4), ["skeleton>t6", 5, "1->1", 7]);
+  assert.deepEqual(row(1, 5), ["zombie>t6", 1, "1->1", 6]);
+  assert.deepEqual(row(2, 1), ["t1>zombie", 32, "1->9", 9]); // revival: 9 zombies at 1 HP
+  assert.deepEqual(row(2, 2), ["t4>zombie", 11, "9->0", 0]);
+  assert.deepEqual(row(2, 3), ["t6>skeleton", 18, "3->0", 0]);
+});

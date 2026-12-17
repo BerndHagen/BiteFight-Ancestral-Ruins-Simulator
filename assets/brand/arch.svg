@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Ancestral Ruins Simulator</title>
+  <path d="M24 56V38a8 8 0 0 1 16 0v18z" fill="#c42e43"/>
+  <path d="M14 56V30A18 18 0 0 1 44.7 17.3" fill="none" stroke="#e6cfa8" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M46.5 56V34l2.5-3 1.5 3.5 3-2.5V56z" fill="#e6cfa8"/>
+  <path d="M6 57.5h52" stroke="#e6cfa8" stroke-width="3" stroke-linecap="round"/>
+</svg>

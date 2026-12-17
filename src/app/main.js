@@ -675,7 +675,7 @@ function renderRules() {
       <h3>Accuracy</h3>
       <p>The engine replays <b>all ${VALIDATION.reports} recorded battle reports</b> (layers ${VALIDATION.firstLayer} to ${VALIDATION.lastLayer}) <b>action by action: ${VALIDATION.actions} of ${VALIDATION.actions} actions match</b> in attacker, target, damage, units, remaining HP and listed modifiers, and every battle ends with the same survivors and Blood Essence lost. These reports are part of the automated tests.</p>
       <p>Apart from the Undead Cultist's random pick, a battle has no chance in it. The same armies always produce the same battle, so the simulator gives exact numbers, not estimates. When the Cultist gets to act, the optimizer plays every possible pick and only accepts armies that win in all of them.</p>
-      <p>Every layer works the same way; layers differ only in their enemy formation. Layers outside ${VALIDATION.firstLayer}–${VALIDATION.lastLayer} use the same rules but are not yet backed by a report. Players report that Zombies behave differently on layers 1 and 2.</p>
+      <p>Every layer works the same way; layers differ only in their enemy formation. Layers outside ${VALIDATION.firstLayer}–${VALIDATION.lastLayer} use the same rules; a layer 2 report from the Italian client (shared on the forum, 2 Sep 2026) matches every action it shows.</p>
       <h3>How a battle runs</h3>
       <ul>
         <li><b>Order.</b> Every unit group attacks once per round: higher Speed first; on equal Speed the rearguard before the vanguard, then your units before the enemy's, then the higher rank, then the bigger group.</li>
@@ -703,7 +703,6 @@ function renderRules() {
         <li><b>Lich</b> (deeper layers): stats and ability from player tools. When it destroys a vanguard group, half the damage (rounded down) hits your slowest rearguard group.</li>
         <li><b>Wraith and Bonewing at equal Speed</b> once your Bat Swarm and Banshee are gone: a community tool says the order then depends on how many groups are alive. No report covers it, so the optimizer accepts only armies that win under both orders.</li>
         <li><b>Giant's Wrath reset and Aura of Dread stacking</b> did not occur in the recorded reports; they follow the game text and the community tools.</li>
-        <li><b>Layers 1 and 2:</b> players report different Zombie behaviour there; no report checks it.</li>
         <li><b>English names</b> of Tier 7/8 and some werewolf units are translations until confirmed in the English client.</li>
       </ul>
       <p>Have a battle report that disagrees, or one with Tier 7/8 or a Lich? Open an issue on the project page with the report; each new report becomes a test.</p>

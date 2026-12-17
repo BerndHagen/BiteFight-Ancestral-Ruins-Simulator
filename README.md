@@ -19,7 +19,7 @@ Apart from the Undead Cultist's random pick, a battle has no chance in it, so re
 
 The reports also showed where the game's own ability texts are misleading: the Cultist's buff fires whenever it survives a hit (not at the end of the round), and the Necromancer's Soul Harvest counts every group still alive (not the fallen ones).
 
-Every layer works the same way; layers differ only in their enemy formation. A stress test plays thousands of random battles of every size and unit mix to keep the engine consistent everywhere, but numbers are only proven for the layers with a recorded report. Players report that Zombies behave differently on layers 1 and 2.
+Every layer works the same way; layers differ only in their enemy formation. A stress test plays thousands of random battles of every size and unit mix to keep the engine consistent everywhere, but numbers are only proven for the layers with a recorded report. A layer 2 battle report from the Italian client, shared on the official forum, matches every action it shows.
 
 Not yet confirmed in the game, and marked *unverified* in the interface:
 
