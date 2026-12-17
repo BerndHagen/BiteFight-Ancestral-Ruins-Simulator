@@ -54,7 +54,8 @@ export const ABILITIES = {
   },
   soulHarvest: {
     name: "Soul Harvest",
-    text: "Gains +10% attack for every group that has fallen in this battle.",
+    text:
+      "Gains +10% attack for every group alive on the battlefield, both sides, itself included. (The game text says \"for every fallen group\"; the battle reports show living groups.)",
     source: "game",
   },
   auraOfDread: {
@@ -80,9 +81,9 @@ export const ABILITIES = {
     source: "game",
   },
   cultRitual: {
-    name: "Cult Ritual",
+    name: "Plague Empowerment",
     text:
-      "If this unit is still alive at the end of the round, it increases the damage of a random allied group by 10% (stacks).",
+      "Whenever it survives a hit, a random allied group (itself included) deals 10% more damage for the rest of the battle; stacks. (The game text says \"at the end of the round\"; the battle reports show it fires when hit.)",
     source: "game",
   },
   diveAttack: {

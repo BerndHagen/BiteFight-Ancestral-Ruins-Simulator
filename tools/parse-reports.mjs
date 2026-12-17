@@ -35,6 +35,7 @@ const MODIFIER_BY_NAME = {
   "Sturzflug": "diveAttack",
   "Zorn des Giganten": "giantsWrath",
   "Von der Schippe gesprungen": "cheatedDeath",
+  "Seuchenstärkung": "cultRitual",
 };
 
 const decode = (s) =>

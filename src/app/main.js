@@ -4,6 +4,7 @@ import {
   PLAYER_UNITS, ENEMY_UNITS, PLAYER_IDS, ENEMY_IDS, RACES, ABILITIES, TYPE_LABELS, POSITION_LABELS,
   UNLOCK_LAYER, layerCap,
 } from "../data/units.js";
+import { VALIDATION } from "../data/validation.js";
 import { simulateBattle, seededRandom } from "../engine/battle.js";
 import { createEvaluator, mergeResults } from "../engine/optimizer.js";
 import { parseGameText } from "./import.js";
@@ -206,7 +207,7 @@ function resultCard(title, e, { actions = "" } = {}) {
   const notes = [];
   if (over) notes.push(`<p class="warning">This army needs ${n(e.strength)} army strength; the layer allows ${n(cap)}. The game will not let you send it.</p>`);
   if (e.cultistActs && e.win)
-    notes.push(`<p class="note">The Undead Cultist gets to act, and its buff goes to a random enemy. This army wins in all ${e.battles} outcomes checked; the worst case is shown${
+    notes.push(`<p class="note">The Undead Cultist gets to act, and its buff goes to a random enemy. This army wins ${e.allPicksChecked ? "with every possible pick" : `in all ${n(e.battles)} outcomes checked`}; the worst case is shown${
       e.bloodLostBest !== e.bloodLost ? `, the best case loses ${n(e.bloodLostBest)} Blood Essence` : ""
     }. Kill it in round 1 (Banshees go for it first) for an exact result.</p>`);
   else if (e.cultistActs)
@@ -307,7 +308,7 @@ const MOD_LABELS = {
   diveAttack: "Dive Attack",
   spectralWrath: "Spectral Wrath",
   giantsWrath: "Giant's Wrath",
-  cultRitual: "Cult Ritual",
+  cultRitual: "Plague Empowerment",
 };
 
 function modChip(m) {
@@ -360,7 +361,7 @@ function renderLog() {
           if (a.type === "spawn")
             return `<li class="event"><span class="act-no"></span><span class="event-text">End of round: the Broodmother spawns ${a.count} Spiderlings.</span></li>`;
           if (a.type === "buff")
-            return `<li class="event"><span class="act-no"></span><span class="event-text">Cult Ritual: ${esc(nameOf(a.target, a.side))} deals +${Math.round(a.total * 100)}% damage from now on (random target).</span></li>`;
+            return `<li class="event"><span class="act-no"></span><span class="event-text">Plague Empowerment: the Cultist survived the hit, so ${esc(nameOf(a.target, a.side))} (random pick) now deals +${Math.round(a.total * 100)}% damage.</span></li>`;
           no++;
           const via = a.via ? `<span class="via">${esc({ bloodRain: "splash", overkill: "overkill", lichSplash: "splash" }[a.via] ?? a.via)}</span>` : "";
           return `<li class="action ${a.attacker.side}">
@@ -588,8 +589,9 @@ function renderRules() {
   <div class="rules-grid">
     <div>
       <h3>Accuracy</h3>
-      <p>The engine replays <b>all 8 recorded battle reports</b> (layers 42 to 61) <b>action by action: 182 of 182 actions match</b> in attacker, target, damage, units, remaining HP and listed modifiers, and every battle ends with the same survivors and Blood Essence lost. These reports are part of the automated tests.</p>
-      <p>Apart from the Undead Cultist's random buff, a battle has no chance in it. The same armies always produce the same battle, so the simulator gives exact numbers, not estimates.</p>
+      <p>The engine replays <b>all ${VALIDATION.reports} recorded battle reports</b> (layers ${VALIDATION.firstLayer} to ${VALIDATION.lastLayer}) <b>action by action: ${VALIDATION.actions} of ${VALIDATION.actions} actions match</b> in attacker, target, damage, units, remaining HP and listed modifiers, and every battle ends with the same survivors and Blood Essence lost. These reports are part of the automated tests.</p>
+      <p>Apart from the Undead Cultist's random pick, a battle has no chance in it. The same armies always produce the same battle, so the simulator gives exact numbers, not estimates. When the Cultist gets to act, the optimizer plays every possible pick and only accepts armies that win in all of them.</p>
+      <p>Every layer works the same way; layers differ only in their enemy formation. Layers outside ${VALIDATION.firstLayer}–${VALIDATION.lastLayer} use the same rules but are not yet backed by a report. Players report that Zombies behave differently on layers 1 and 2.</p>
       <h3>How a battle runs</h3>
       <ul>
         <li><b>Order.</b> Every unit group attacks once per round: higher Speed first; on equal Speed the rearguard before the vanguard, then your units before the enemy's, then the higher rank, then the bigger group.</li>
@@ -605,6 +607,8 @@ function renderRules() {
         <li>Spiderlings are rearguard and typeless in both directions.</li>
         <li>Zombies return with their original count at 1 HP each and still attack in that round.</li>
         <li>Putrid Detonation deals 20% of the corpses' starting HP to the group that destroyed them.</li>
+        <li>The Undead Cultist's buff fires whenever it survives a hit, not at the end of the round as the game text says (layers 63 and 64).</li>
+        <li>Soul Harvest counts every group still alive, both sides, not the fallen ones as the game text says: 13 groups alive gave +130% (layer 64).</li>
         <li>A Spiderling acts before a Bonewing at equal Speed even when they are the last two enemy groups (layer 61, round 4); a community tool assumed the opposite.</li>
       </ul>
     </div>
@@ -614,8 +618,8 @@ function renderRules() {
         <li><b>Tier 7 and Tier 8.</b> Only their army strength (18 and 30) is visible in the game before layer 70 and 90. Attack, HP, Speed, cost and abilities come from player tools (ruins-helper.site and its German port on feuser.biz, which agree on every value). Blood Witch: on every second round no direct attack, 25% of units × attack with type advantage to every enemy rearguard group. Rotmaw: ignores types, excess damage carries over once.</li>
         <li><b>Lich</b> (deeper layers): stats and ability from player tools. When it destroys a vanguard group, half the damage (rounded down) hits your slowest rearguard group.</li>
         <li><b>Wraith and Bonewing at equal Speed</b> once your Bat Swarm and Banshee are gone: a community tool says the order then depends on how many groups are alive. No report covers it, so the optimizer accepts only armies that win under both orders.</li>
-        <li><b>Undead Cultist timing.</b> The game text says the buff comes at the end of the round; a community tool says it comes whenever the Cultist survives a hit. The optimizer only accepts armies that win under both.</li>
-        <li><b>Soul Harvest, Giant's Wrath reset, Aura of Dread stacking</b> did not occur in the recorded reports; they follow the game text. (One community tool counts living instead of fallen groups for Soul Harvest; the game text says fallen.)</li>
+        <li><b>Giant's Wrath reset and Aura of Dread stacking</b> did not occur in the recorded reports; they follow the game text and the community tools.</li>
+        <li><b>Layers 1 and 2:</b> players report different Zombie behaviour there; no report checks it.</li>
         <li><b>English names</b> of Tier 7/8 and some werewolf units are translations until confirmed in the English client.</li>
       </ul>
       <p>Have a battle report that disagrees, or one with Tier 7/8 or a Lich? Open an issue on the project page with the report; each new report becomes a test.</p>

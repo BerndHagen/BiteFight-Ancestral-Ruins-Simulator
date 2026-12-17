@@ -13,13 +13,6 @@ export const DEFAULT_OPTIONS = Object.freeze({
   /** Round limit. A battle still running after it counts as a defeat. */
   maxRounds: 50,
   /**
-   * When the Undead Cultist hands out its buff. "endOfRound" follows the
-   * client's ability text; "whenHit" follows a community observation that it
-   * fires whenever the Cultist survives a hit. Not yet decided by a recorded
-   * report.
-   */
-  cultistTiming: "endOfRound",
-  /**
    * Blood Witch (T7) model, all community models:
    * "rearTyped" (default): on even rounds no direct attack; every enemy
    *   rearguard group takes 25% of units x attack, with type advantage and the
@@ -40,6 +33,12 @@ export const DEFAULT_OPTIONS = Object.freeze({
   bonewingWraithOrder: "rank",
   /** Function returning [0, 1). Only the Cultist uses it. */
   random: Math.random,
+  /**
+   * Optional (n, units) => index in [0, n) for the Cultist's pick among the
+   * living allied groups `units`; replaces `random`. The optimizer uses it to
+   * play every possible pick, the report replays to follow the recorded one.
+   */
+  choose: null,
   /** Record a full action log. */
   log: false,
 });
@@ -156,7 +155,6 @@ export function simulateBattle({ player, enemy, options = {} }) {
   const log = opt.log ? [] : null;
   const all = () => sides[PLAYER].concat(sides[ENEMY]);
   const sideAlive = (s) => sides[s].some((g) => g.alive);
-  let fallenGroups = 0;
   let cultistRolls = 0;
   const orderCtx = { parityRule: opt.bonewingWraithOrder === "parity", parityRound: false, orderAmbiguous: false };
   let round = 0;
@@ -180,16 +178,12 @@ export function simulateBattle({ player, enemy, options = {} }) {
       return false;
     }
     target.alive = false;
-    fallenGroups++;
     if (killer && has(target, "putridDetonation")) {
       // 20% of the group's starting HP, as reported (15 corpses -> 30).
       const blast = Math.round(0.2 * target.n0 * target.def.hp);
       mods?.push({ id: "putridDetonation", side: killer.side, stat: "health", value: -blast });
       killer.pool = Math.max(0, killer.pool - blast);
-      if (killer.pool === 0 && killer.alive) {
-        killer.alive = false;
-        fallenGroups++;
-      }
+      if (killer.pool === 0 && killer.alive) killer.alive = false;
     }
     return overkill;
   }
@@ -244,7 +238,10 @@ export function simulateBattle({ player, enemy, options = {} }) {
     // took no Killer Instinct bonus (layer 61, round 3, action 5).
     if (has(attacker, "killerInstinct") && target.def.speed < 3) mul("killerInstinct", 1.33);
     if (attacker.wailRound === round) mul("deadlyWail", 0.75, target.side);
-    if (has(attacker, "soulHarvest") && fallenGroups > 0) mul("soulHarvest", 1 + 0.1 * fallenGroups);
+    // +10% per group alive on the whole battlefield, itself included, despite
+    // the client text ("for every fallen group"): layer 64, round 1, action 9
+    // shows +130% with 13 groups alive and 2 fallen.
+    if (has(attacker, "soulHarvest")) mul("soulHarvest", 1 + 0.1 * all().filter((g) => g.alive).length);
     if (has(attacker, "diveAttack") && firstAttackOfRound) mul("diveAttack", 1.2);
     if (has(attacker, "spectralWrath")) {
       const k = Math.floor(unitsOf(target) / Math.max(1, count)) - 1;
@@ -252,6 +249,11 @@ export function simulateBattle({ player, enemy, options = {} }) {
     }
     if (has(attacker, "giantsWrath") && attacker.hitsTaken > 0) mul("giantsWrath", 1 + 0.05 * attacker.hitsTaken);
     if (attacker.damageBuff > 0) mul("cultRitual", 1 + attacker.damageBuff);
+    // The client also lists the target's active effects on the action.
+    if (mods && target.wailRound === round && !has(attacker, "deadlyWail"))
+      mods.push({ id: "deadlyWail", side: target.side, value: -0.25, onTarget: true });
+    if (mods && target.damageBuff > 0)
+      mods.push({ id: "cultRitual", side: target.side, value: +target.damageBuff.toFixed(2), onTarget: true });
 
     const damage = roundHalfUp(count * attacker.def.atk * m);
     const before = unitsOf(target);
@@ -273,7 +275,11 @@ export function simulateBattle({ player, enemy, options = {} }) {
     const overkill = applyDamage(target, damage, attacker, mods);
     log && roundLog.push(entry(attacker, target, damage, before, mods));
 
-    if (target.alive && has(target, "cultRitual") && opt.cultistTiming === "whenHit") cultistBuff(target);
+    // The Cultist buffs a random ally (itself included) whenever it survives a
+    // hit - not at the end of the round as the client text says. Layers 63
+    // and 64: the buff appears right after the surviving hit, and no second
+    // buff follows at the end of the round although the Cultist lives on.
+    if (target.alive && has(target, "cultRitual")) cultistBuff(target);
 
     if (overkill !== false && overkill > 0 && has(attacker, "overkill") && attacker.alive) {
       const next = chooseTarget(attacker, foes);
@@ -316,7 +322,10 @@ export function simulateBattle({ player, enemy, options = {} }) {
     const allies = sides[cultist.side].filter((g) => g.alive);
     if (!allies.length) return;
     cultistRolls++;
-    const pick = allies[Math.min(allies.length - 1, Math.floor(opt.random() * allies.length))];
+    const index = opt.choose
+      ? opt.choose(allies.length, allies.map((g) => g.unit))
+      : Math.floor(opt.random() * allies.length);
+    const pick = allies[Math.min(allies.length - 1, index)];
     pick.damageBuff += 0.1;
     log &&
       roundLog.push({
@@ -367,11 +376,10 @@ export function simulateBattle({ player, enemy, options = {} }) {
     }
 
     if (sideAlive(PLAYER) && sideAlive(ENEMY)) {
-      // End of round: Cultist ritual, then Broodmother spawns.
+      // End of round: Broodmother spawns.
       for (const side of [PLAYER, ENEMY]) {
         for (const g of sides[side].slice()) {
           if (!g.alive) continue;
-          if (has(g, "cultRitual") && opt.cultistTiming === "endOfRound") cultistBuff(g);
           if (has(g, "broodSpawn")) spawnSpiderlings(side);
         }
       }

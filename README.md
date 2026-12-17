@@ -13,9 +13,13 @@ A lost battle in the Ruins costs every unit you sent, and the right army is hard
 
 ## Accuracy
 
-The engine replays **8 real battle reports (layers 42 to 61), 182 of 182 actions exactly**: attacker, target, damage, units before and after, HP left and every listed modifier, with the same survivors and Blood Essence lost. These reports run as automated tests on every change ([test/replay.test.mjs](test/replay.test.mjs)).
+The engine replays **11 real battle reports (layers 42 to 64), 272 of 272 actions exactly**: attacker, target, damage, units before and after, HP left and every listed modifier, with the same survivors and Blood Essence lost. These reports run as automated tests on every change ([test/replay.test.mjs](test/replay.test.mjs)).
 
-Apart from the Undead Cultist's random buff, a battle has no chance in it, so results are exact rather than estimates. When the Cultist gets to act, the optimizer checks many possible outcomes under both readings of its ability and only accepts armies that win in all of them.
+Apart from the Undead Cultist's random pick, a battle has no chance in it, so results are exact rather than estimates. When the Cultist gets to act, the optimizer plays every possible pick and only accepts armies that win in all of them.
+
+The reports also showed where the game's own ability texts are misleading: the Cultist's buff fires whenever it survives a hit (not at the end of the round), and the Necromancer's Soul Harvest counts every group still alive (not the fallen ones).
+
+Every layer works the same way; layers differ only in their enemy formation. A stress test plays thousands of random battles of every size and unit mix to keep the engine consistent everywhere, but numbers are only proven for the layers with a recorded report. Players report that Zombies behave differently on layers 1 and 2.
 
 Not yet confirmed in the game, and marked *unverified* in the interface:
 

@@ -1,10 +1,11 @@
 // Formation optimizer.
 //
-// Every candidate army is played out with the exact battle engine. If an
-// Undead Cultist gets to hand out a buff, the candidate is replayed with many
-// seeded rolls under both timing theories (end of round, when hit); it only
-// counts as a win if it wins every one of them, and its losses are the worst
-// case. If the Cultist never acts, one battle per timing is exact.
+// Every candidate army is played out with the exact battle engine. If the
+// Undead Cultist gets to hand out its buff (to a random ally), the army is
+// replayed with every possible sequence of picks, up to 512 battles; it only
+// counts as a win if it wins every one, and its losses are the worst case.
+// The same applies to the unconfirmed Wraith/Bonewing order rule. Without a
+// Cultist buff one battle is exact.
 //
 // Search: broad randomized sampling of armies that use the layer's army
 // strength, then local search (add, remove, trade between tiers) from the
@@ -20,8 +21,9 @@ export const OBJECTIVES = {
   units: "Fewest units lost",
 };
 
-const CULTIST_SEEDS = 16;
-const TIMINGS = ["endOfRound", "whenHit"];
+/** Most battles played per army to cover every possible Cultist pick. */
+const CULTIST_BRANCH_LIMIT = 512;
+
 
 const keyOf = (player) => PLAYER_IDS.map((id) => player[id] || 0).join(",");
 
@@ -29,14 +31,41 @@ export function createEvaluator(enemy, engineOptions = {}) {
   const cache = new Map();
   let battles = 0;
 
-  const run = (player, timing, order, seed) => {
+  const run = (player, order, choose) => {
     battles++;
-    return simulateBattle({
-      player,
-      enemy,
-      options: { ...engineOptions, cultistTiming: timing, bonewingWraithOrder: order, random: seededRandom(seed) },
-    });
+    return simulateBattle({ player, enemy, options: { ...engineOptions, bonewingWraithOrder: order, choose } });
   };
+
+  /**
+   * Plays every sequence of Cultist picks (depth-first) until one loses or
+   * the limit is reached. The first battle always picks index 0.
+   */
+  function everyPick(player, order, outcomes) {
+    const stack = [[]];
+    let played = 0;
+    let complete = true;
+    while (stack.length) {
+      if (played >= CULTIST_BRANCH_LIMIT) {
+        complete = false;
+        break;
+      }
+      const prefix = stack.pop();
+      const sizes = [];
+      const choose = (n) => {
+        const i = sizes.length;
+        sizes.push(n);
+        return i < prefix.length ? prefix[i] : 0;
+      };
+      const r = run(player, order, choose);
+      played++;
+      outcomes.push(r);
+      if (r.result !== "victory") return { complete: true, lost: true };
+      for (let k = sizes.length - 1; k >= prefix.length; k--) {
+        for (let c = sizes[k] - 1; c >= 1; c--) stack.push([...prefix, ...new Array(k - prefix.length).fill(0), c]);
+      }
+    }
+    return { complete, lost: false };
+  }
 
   /** @param {Record<string, number>} player */
   function evaluate(player) {
@@ -47,27 +76,27 @@ export function createEvaluator(enemy, engineOptions = {}) {
     // Rules no report has decided yet are played both ways; an army only
     // counts as a win if it wins every way, and its cost is the worst case.
     const outcomes = [];
-    let rolled = false;
-    let ambiguous = false;
-    const play = (timing, order, seed) => {
-      const r = run(player, timing, order, seed);
-      outcomes.push(r);
-      if (r.cultistRolls > 0) rolled = true;
-      if (r.orderAmbiguous) ambiguous = true;
-      return r.result === "victory";
-    };
-    let ok = true;
-    for (const timing of TIMINGS) if (ok) ok = play(timing, "rank", 1);
-    if (ok && ambiguous) for (const timing of TIMINGS) if (ok) ok = play(timing, "parity", 1);
-    if (ok && rolled) {
-      const orders = ambiguous ? ["rank", "parity"] : ["rank"];
-      outer: for (const order of orders) {
-        for (const timing of TIMINGS) {
-          for (let i = 1; i < CULTIST_SEEDS; i++) {
-            if (!play(timing, order, 7919 * (i + 1))) break outer;
-          }
+    const first = run(player, "rank", null);
+    outcomes.push(first);
+    const rolled = first.cultistRolls > 0;
+    let ambiguous = first.orderAmbiguous;
+    let complete = true;
+    if (first.result === "victory") {
+      const orders = ["rank"];
+      if (ambiguous) {
+        const p = run(player, "parity", null);
+        outcomes.push(p);
+        if (p.result === "victory") orders.push("parity");
+        else orders.length = 0;
+      }
+      if (rolled) {
+        for (const order of orders) {
+          const r = everyPick(player, order, outcomes);
+          if (!r.complete) complete = false;
+          if (r.lost) break;
         }
       }
+      ambiguous = ambiguous || outcomes.some((r) => r.orderAmbiguous);
     }
 
     const win = outcomes.every((r) => r.result === "victory");
@@ -83,6 +112,7 @@ export function createEvaluator(enemy, engineOptions = {}) {
       bloodLostBest: best.bloodLost,
       unitsLostBest: best.unitsLost,
       cultistActs: rolled,
+      allPicksChecked: complete,
       orderAmbiguous: ambiguous,
       battles: outcomes.length,
       committed: PLAYER_IDS.reduce((s, id) => s + (player[id] || 0) * PLAYER_UNITS[id].blood, 0),
@@ -302,6 +332,7 @@ function summary(e) {
     bloodLostBest: e.bloodLostBest,
     unitsLostBest: e.unitsLostBest,
     cultistActs: e.cultistActs,
+    allPicksChecked: e.allPicksChecked,
     orderAmbiguous: e.orderAmbiguous,
     battles: e.battles,
     committed: e.committed,
