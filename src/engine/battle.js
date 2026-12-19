@@ -196,7 +196,7 @@ export function simulateBattle({ player, enemy, options = {} }) {
     const count = unitsOf(attacker);
 
     // Blood Witch, community models: no direct attack on even rounds.
-    if (has(attacker, "bloodRain") && opt.witchModel !== "splashOnEven" && round % 2 === 0) {
+    if (has(attacker, "lifeDrain") && opt.witchModel !== "splashOnEven" && round % 2 === 0) {
       const typed = opt.witchModel === "rearTyped";
       const aura = typed && attacker.def.position === "rearguard" && foes.some((g) => g.alive && has(g, "dreadParalysis")) ? 0.85 : 1;
       for (const g of foes.filter((x) => x.alive && x.def.position === "rearguard")) {
@@ -205,7 +205,7 @@ export function simulateBattle({ player, enemy, options = {} }) {
         if (dmg <= 0) continue;
         const before = unitsOf(g);
         applyDamage(g, dmg, null, null);
-        log && roundLog.push(entry(attacker, g, dmg, before, [], "bloodRain"));
+        log && roundLog.push(entry(attacker, g, dmg, before, [], "lifeDrain"));
       }
       firstAttackOfRound = false;
       return;
@@ -301,19 +301,24 @@ export function simulateBattle({ player, enemy, options = {} }) {
           if (unitsOf(y) !== unitsOf(x)) return unitsOf(y) > unitsOf(x) ? y : x;
           return y.def.rank < x.def.rank ? y : x;
         });
+        // Layer 71, round 2, action 7: 20 damage destroyed the Ghouls, 10 hit
+        // the Banshees. The client lists the type modifier of the splash
+        // target (+50%), but the damage does not include it.
         const splash = Math.floor(damage * 0.5);
+        const type = typeMultiplier(attacker.def.type, slowest.def.type);
+        const splashMods = type === 1 ? [] : [{ id: "typeWeakness", side: attacker.side, value: type - 1, listedOnly: true }];
         const b3 = unitsOf(slowest);
         applyDamage(slowest, splash, null, null);
-        log && roundLog.push(entry(attacker, slowest, splash, b3, [], "lichSplash"));
+        log && roundLog.push(entry(attacker, slowest, splash, b3, splashMods, "lichSplash"));
       }
     }
 
-    if (has(attacker, "bloodRain") && opt.witchModel === "splashOnEven" && round % 2 === 0) {
+    if (has(attacker, "lifeDrain") && opt.witchModel === "splashOnEven" && round % 2 === 0) {
       const splash = roundHalfUp(damage * 0.25);
       for (const g of foes.filter((x) => x.alive && x.def.position === "rearguard")) {
         const b4 = unitsOf(g);
         applyDamage(g, splash, null, null);
-        log && roundLog.push(entry(attacker, g, splash, b4, [], "bloodRain"));
+        log && roundLog.push(entry(attacker, g, splash, b4, [], "lifeDrain"));
       }
     }
   }

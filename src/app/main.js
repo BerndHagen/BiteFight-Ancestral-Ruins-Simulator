@@ -2,7 +2,7 @@
 
 import {
   PLAYER_UNITS, ENEMY_UNITS, PLAYER_IDS, ENEMY_IDS, RACES, ABILITIES, TYPE_LABELS, POSITION_LABELS,
-  UNLOCK_LAYER, layerCap,
+  UNLOCK_LAYER, layerCap, isUnverified,
 } from "../data/units.js";
 import { VALIDATION } from "../data/validation.js";
 import { simulateBattle, seededRandom } from "../engine/battle.js";
@@ -50,7 +50,7 @@ function abilityTip(def) {
   return def.abilities
     .map((a) => {
       const ab = ABILITIES[a];
-      const note = ab.source === "community" ? " (community model, not yet confirmed in the game)" : "";
+      const note = ab.source === "community" ? " (how it plays out is not yet confirmed in the game)" : "";
       return `<b>${esc(ab.name)}</b>: ${esc(ab.text)}${note}`;
     })
     .join("<br>");
@@ -77,7 +77,7 @@ function buildEnemyRows() {
   $("#enemy-rows").innerHTML = ENEMY_IDS.map((id) => {
     const d = ENEMY_UNITS[id];
     const ab = d.abilities.length ? esc(ABILITIES[d.abilities[0]].name) : "No ability";
-    const badge = d.source === "community" ? communityBadge("Stats and ability come from player tools; this simulator has not checked them against a battle report yet.") : "";
+    const badge = d.source === "community" ? communityBadge("The layer 71 report confirms type, row, Speed and the splash, and fits 40 attack (39 would fit too). HP and army strength come from player tools.") : "";
     return `<div class="gt-row" role="row" data-enemy="${id}">
       <span role="cell" class="unit-cell">${portrait(id, "enemy")}
         <span class="unit-text"><span class="unit-name">${esc(d.name)}</span>
@@ -93,14 +93,17 @@ function buildEnemyRows() {
   }).join("");
 }
 
+const UNVERIFIED_UNIT = {
+  t7: "All stats are confirmed in the game. How Life Drain plays out on every second round is not: no battle report shows it yet.",
+  t8: "Only the army strength is confirmed in the game. Attack, HP, Speed, Blood Essence cost and the ability come from player tools.",
+};
+
 function buildArmyRows() {
   $("#army-rows").innerHTML = PLAYER_IDS.map((id) => {
     const d = PLAYER_UNITS[id];
     const name = RACES[state.race].units[id].name;
     const unlock = UNLOCK_LAYER[id] ? `<span class="unlock">Unlocks after layer ${UNLOCK_LAYER[id]}</span>` : "";
-    const badge = d.source === "community"
-      ? communityBadge("Only the army strength is confirmed in the game. Attack, HP, Speed, Blood Essence cost and the ability come from player tools.")
-      : "";
+    const badge = isUnverified(d) ? communityBadge(UNVERIFIED_UNIT[id]) : "";
     return `<div class="gt-row" role="row" data-unit="${id}">
       <span role="cell" class="unit-cell">${portrait(id, "player")}
         <span class="unit-text"><span class="unit-name">${esc(name)} <span class="tier">T${d.rank}</span></span>
@@ -229,9 +232,9 @@ function resultCard(title, e, { actions = "", cap = effectiveCap(), enemy = stat
     notes.push(`<p class="note">The Undead Cultist gets to act, and its buff goes to a random enemy. This army loses in at least one possible outcome. Kill the Cultist in round 1 (Banshees go for it first) for an exact result.</p>`);
   if (e.orderAmbiguous)
     notes.push(`<p class="note">Wraith and Bonewing meet at equal Speed in a situation no recorded report covers. Both possible attack orders were checked; the worse one is shown.</p>`);
-  const community = PLAYER_IDS.filter((id) => e.player[id] > 0 && PLAYER_UNITS[id].source === "community");
+  const community = PLAYER_IDS.filter((id) => e.player[id] > 0 && isUnverified(PLAYER_UNITS[id]));
   if (community.length || (enemy.lich ?? 0) > 0)
-    notes.push(`<p class="note">Includes ${[...community.map((id) => nameOf(id, "player")), ...(enemy.lich ? ["Lich"] : [])].join(", ")}, whose stats or abilities are not yet confirmed in the game. Treat the result as an estimate.</p>`);
+    notes.push(`<p class="note">Includes ${[...community.map((id) => nameOf(id, "player")), ...(enemy.lich ? ["Lich"] : [])].join(", ")}, whose stats or abilities are not yet fully confirmed in the game. Treat the result as an estimate.</p>`);
 
   return `<div class="result-head">
       <h3>${esc(title)}</h3>
@@ -335,6 +338,11 @@ function modChip(m) {
   let tone = m.value > 0 ? "up" : "down";
   switch (m.id) {
     case "typeWeakness":
+      if (m.listedOnly) {
+        text = `Type ${pct(m.value)} listed by the game, not applied`;
+        tone = "info";
+        break;
+      }
       text = m.shield ? `Undead Resilience ${pct(m.value)}` : m.value > 0 ? `Type advantage ${pct(m.value)}` : `Type disadvantage ${pct(m.value)}`;
       break;
     case "deadlyWail":
@@ -380,10 +388,12 @@ function renderLog() {
             return `<li class="event"><span class="act-no"></span><span class="event-text">End of round: the Broodmother spawns ${a.count} Spiderlings.</span></li>`;
           if (a.type === "buff")
             return `<li class="event"><span class="act-no"></span><span class="event-text">Plague Empowerment: the Cultist survived the hit, so ${esc(nameOf(a.target, a.side))} (random pick) now deals +${Math.round(a.total * 100)}% damage.</span></li>`;
-          no++;
-          const via = a.via ? `<span class="via">${esc({ bloodRain: "splash", overkill: "overkill", lichSplash: "splash" }[a.via] ?? a.via)}</span>` : "";
+          // As in the game, the Lich's splash belongs to the action before it.
+          const sameAction = a.via === "lichSplash";
+          if (!sameAction) no++;
+          const via = a.via ? `<span class="via">${esc({ lifeDrain: "splash", overkill: "overkill", lichSplash: "splash" }[a.via] ?? a.via)}</span>` : "";
           return `<li class="action ${a.attacker.side}">
-            <span class="act-no">${no}</span>
+            <span class="act-no">${sameAction ? "" : no}</span>
             ${unit(a.attacker.side, a.attacker.unit)}<span class="arrow" aria-label="attacks">→</span>${unit(a.target.side, a.target.unit)}
             <span class="dmg num" data-tip="Damage">${n(a.damage)}${via}</span>
             <span class="units num" data-tip="Units before → after">${n(a.unitsBefore)} → ${n(a.unitsAfter)}${a.killed ? ' <span class="kill" aria-label="destroyed">☠</span>' : ""}</span>
@@ -665,7 +675,7 @@ function renderRules() {
         const name = side === "player" ? `${RACES.vampire.units[id].name} / ${RACES.werewolf.units[id].name}` : d.name;
         const ab = d.abilities.map((a) => `<b>${esc(ABILITIES[a].name)}.</b> ${esc(ABILITIES[a].text)}`).join(" ");
         return `<tr><td>${esc(name)}</td><td>${TYPE_LABELS[d.type]}</td><td>${POSITION_LABELS[d.position]}</td><td>${ab || "None"}</td><td>${
-          d.source === "game" ? '<span class="badge game">game</span>' : '<span class="badge community">unverified</span>'
+          !isUnverified(d) ? '<span class="badge game">game</span>' : '<span class="badge community">unverified</span>'
         }</td></tr>`;
       })
       .join("");
@@ -694,18 +704,20 @@ function renderRules() {
         <li>The Undead Cultist's buff fires whenever it survives a hit, not at the end of the round as the game text says (layers 63 and 64).</li>
         <li>Soul Harvest counts every group still alive, both sides, not the fallen ones as the game text says: 13 groups alive gave +130% (layer 64).</li>
         <li>A Spiderling acts before a Bonewing at equal Speed even when they are the last two enemy groups (layer 61, round 4); a community tool assumed the opposite.</li>
+        <li>When the Lich destroys a vanguard group, the splash hits your slowest rearguard group. The game lists a type bonus on the splash but does not add it to the damage (layer 71, round 2).</li>
       </ul>
     </div>
     <div>
       <h3>Not yet confirmed</h3>
       <ul>
-        <li><b>Tier 7 and Tier 8.</b> Only their army strength (18 and 30) is visible in the game before layer 70 and 90. Attack, HP, Speed, cost and abilities come from player tools (ruins-helper.site and its German port on feuser.biz, which agree on every value). Blood Witch: on every second round no direct attack, 25% of units × attack with type advantage to every enemy rearguard group. Rotmaw: ignores types, excess damage carries over once.</li>
-        <li><b>Lich</b> (deeper layers): stats and ability from player tools. When it destroys a vanguard group, half the damage (rounded down) hits your slowest rearguard group.</li>
+        <li><b>Life Drain of the Blood Witch / Blood Moon Oracle.</b> All stats are confirmed by the unit card, which says: 25% of its attack as damage to the enemy rearguard every second round. It does not say whether the normal attack still happens in those rounds. The simulator follows the player tools (ruins-helper.site and its German port on feuser.biz): no normal attack, and 25% of units × attack with type advantage to every enemy rearguard group. The layer 71 report shows no Life Drain in round 1; the recorded Witch fell before her second turn.</li>
+        <li><b>Tier 8, Rotmaw / Hellmaw.</b> Only the army strength (30) is visible in the game before layer 90. Everything else comes from the same player tools: ignores types, excess damage carries over once.</li>
+        <li><b>Lich: exact attack, HP and army strength.</b> Layer 71 fits 40 attack (39 would fit too) and at most 30 HP; the player tools say 40 and 25. The splash was seen once, against Ghouls, where half the damage dealt and a quarter of the Lich's attack are the same number. The simulator uses half the damage dealt, rounded down.</li>
         <li><b>Wraith and Bonewing at equal Speed</b> once your Bat Swarm and Banshee are gone: a community tool says the order then depends on how many groups are alive. No report covers it, so the optimizer accepts only armies that win under both orders.</li>
         <li><b>Giant's Wrath reset and Aura of Dread stacking</b> did not occur in the recorded reports; they follow the game text and the community tools.</li>
-        <li><b>English names</b> of Tier 7/8 and some werewolf units are translations until confirmed in the English client.</li>
+        <li><b>English names</b> of Tier 7/8, of Life Drain and of some werewolf units are translations until confirmed in the English client.</li>
       </ul>
-      <p>Have a battle report that disagrees, or one with Tier 7/8 or a Lich? Open an issue on the project page with the report; each new report becomes a test.</p>
+      <p>Have a battle report that disagrees, or one with a Blood Witch acting in round 2, Tier 8 or several Liches? Open an issue on the project page with the report; each new report becomes a test.</p>
     </div>
   </div>
   <h3>Your units</h3>

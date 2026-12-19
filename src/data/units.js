@@ -63,10 +63,13 @@ export const ABILITIES = {
     text: "When attacked, reduces the attacking group's Speed by 2 until the end of the battle.",
     source: "game",
   },
-  bloodRain: {
-    name: "Blood Rain",
+  // German client: "Lebensraub", "Fügt jede zweite Runde der gegnerischen
+  // Nachhut 25 % seines Angriffs als Schaden zu." The text leaves open whether
+  // the normal attack still happens in those rounds.
+  lifeDrain: {
+    name: "Life Drain",
     text:
-      "Community model: on every second round it makes no direct attack and instead deals 25% of its attack (units x attack, with type advantage) to every enemy rearguard group.",
+      "Deals 25% of its attack as damage to the enemy rearguard every second round. Simulated as player tools do it: in those rounds it makes no normal attack, and every rearguard group takes the damage, with type advantage.",
     source: "community",
   },
   overkill: {
@@ -120,8 +123,9 @@ export const ABILITIES = {
   },
   lichSplash: {
     name: "Death Splash",
-    text: "Community model: when it destroys a vanguard group, 50% of the damage splashes onto your slowest rearguard group.",
-    source: "community",
+    text:
+      "When it destroys a vanguard group, 50% of the damage splashes onto your slowest rearguard group. (Seen once, on layer 71; the in-game ability text is not known yet.)",
+    source: "game",
   },
   swarm: {
     name: "Swarm",
@@ -158,12 +162,13 @@ export const PLAYER_UNITS = {
     atk: 12, hp: 12, speed: 3, strength: 15, blood: 75, recruitMinutes: 30,
     position: "vanguard", type: "monstrosity", abilities: ["auraOfDread"], source: "game",
   }),
-  // Tier 7 unlocks after layer 70. Army strength 18 is shown in the client;
-  // the other values come from player tools and the werewolf card screenshot.
+  // Tier 7 unlocks after layer 70. Army strength 18 is shown in the client.
+  // Every value is read from its unit card. How Life Drain plays out is still a
+  // community model: in the layer 71 report the single Witch fell before her
+  // turn in round 2.
   t7: tier(7, {
-    atk: 14, hp: 8, speed: 3, strength: 18, blood: 90, recruitMinutes: null,
-    position: "rearguard", type: "occult", abilities: ["bloodRain"], source: "community",
-    verifiedFields: ["strength"],
+    atk: 14, hp: 8, speed: 3, strength: 18, blood: 90, recruitMinutes: 45,
+    position: "rearguard", type: "occult", abilities: ["lifeDrain"], source: "game",
   }),
   // Tier 8 unlocks after layer 90. Army strength 30 is shown in the client.
   t8: tier(8, {
@@ -245,11 +250,13 @@ export const ENEMY_UNITS = {
     name: "Broodmother", de: "Brutmutter", atk: 9, hp: 18, speed: 2, strength: 25,
     position: "rearguard", type: "monstrosity", abilities: ["broodSpawn"], source: "game",
   }),
-  // Appears on deeper layers. Stats from player tools; not yet seen in a
-  // recorded report here.
+  // First met on layer 71. That report confirms type, row, Speed and the
+  // splash, and allows 39 or 40 attack and at most 30 HP. The exact attack
+  // and HP, and the army strength, come from player tools.
   lich: foe(10, {
     name: "Lich", de: "Lich", atk: 40, hp: 25, speed: 3, strength: 30,
     position: "rearguard", type: "occult", abilities: ["lichSplash"], source: "community",
+    verifiedFields: ["type", "position", "speed"],
   }),
   // Spawned by the Broodmother; never part of a layer's starting formation.
   spiderling: foe(11, {
@@ -261,6 +268,10 @@ export const ENEMY_UNITS = {
 
 export const PLAYER_IDS = Object.keys(PLAYER_UNITS);
 export const ENEMY_IDS = Object.keys(ENEMY_UNITS).filter((id) => !ENEMY_UNITS[id].summoned);
+
+/** True when a stat or the way an ability plays out is not confirmed in the game. */
+export const isUnverified = (def) =>
+  def.source === "community" || def.abilities.some((a) => ABILITIES[a].source === "community");
 
 /** The army strength cap of a layer equals the strength of its enemy formation. */
 export function layerCap(enemy) {

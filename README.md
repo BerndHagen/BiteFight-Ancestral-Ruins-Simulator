@@ -13,7 +13,7 @@ A lost battle in the Ruins costs every unit you sent, and the right army is hard
 
 ## Accuracy
 
-The engine replays **11 real battle reports (layers 42 to 64), 272 of 272 actions exactly**: attacker, target, damage, units before and after, HP left and every listed modifier, with the same survivors and Blood Essence lost. These reports run as automated tests on every change ([test/replay.test.mjs](test/replay.test.mjs)).
+The engine replays **19 real battle reports (layers 42 to 71), 448 of 448 actions exactly**: attacker, target, damage, units before and after, HP left and every listed modifier, with the same survivors and Blood Essence lost. These reports run as automated tests on every change ([test/replay.test.mjs](test/replay.test.mjs)).
 
 Apart from the Undead Cultist's random pick, a battle has no chance in it, so results are exact rather than estimates. When the Cultist gets to act, the optimizer plays every possible pick and only accepts armies that win in all of them.
 
@@ -23,12 +23,13 @@ Every layer works the same way; layers differ only in their enemy formation. A s
 
 Not yet confirmed in the game, and marked *unverified* in the interface:
 
-- **Tier 7 and Tier 8** (Blood Witch / Blood Moon Oracle, Rotmaw / Hellmaw): only their army strength (18 and 30) is visible before layer 70 and 90. The other values come from player tools ([ruins-helper.site](https://ruins-helper.site/) and its German port on [feuser.biz](https://www.feuser.biz/bitefight-wiki/ruinen-der-vorzeit/ruinen-der-vorzeit-strategie-tool)), which agree on every value.
-- **Lich** (deeper layers): stats and ability from player tools.
+- **Life Drain**, the ability of Tier 7 (Blood Witch / Blood Moon Oracle): her stats are confirmed by the unit card, but no report shows the ability yet. The card does not say whether she still makes her normal attack in those rounds; the simulator follows the player tools ([ruins-helper.site](https://ruins-helper.site/) and its German port on [feuser.biz](https://www.feuser.biz/bitefight-wiki/ruinen-der-vorzeit/ruinen-der-vorzeit-strategie-tool)) and leaves it out.
+- **Tier 8** (Rotmaw / Hellmaw): only its army strength (30) is visible before layer 90; the rest comes from the same tools.
+- **Lich** (met on layer 71): type, row, Speed and the splash are confirmed, and 40 attack fits (39 would too). Its exact HP and army strength come from player tools, and the splash has been seen only once.
 - **Wraith vs. Bonewing order** once your Bat Swarm and Banshee are gone: a community rule no report covers yet. The optimizer accepts only armies that win under both orders.
-- English names of Tier 7/8 and of some werewolf units, until confirmed in the English client.
+- English names of Tier 7/8, of Life Drain and of some werewolf units, until confirmed in the English client.
 
-**Have a battle report?** Especially one with Tier 7, Tier 8 or a Lich, or one the simulator gets wrong: [open a battle report issue](../../issues/new?template=battle-report.yml). Every report becomes a test.
+**Have a battle report?** Especially one where a Blood Witch acts in round 2, or with Tier 8 or several Liches, or one the simulator gets wrong: [open a battle report issue](../../issues/new?template=battle-report.yml). Every report becomes a test.
 
 ## How to use
 

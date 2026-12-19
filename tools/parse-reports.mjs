@@ -114,25 +114,32 @@ function parseReport(html, file) {
     const no = toInt(/class="brRoundHead">\s*Runde\s*(\d+)/.exec(roundHtml)[1]);
     const actions = [];
     for (const a of roundHtml.split('class="brAction"').slice(1)) {
-      const imgs = [...a.matchAll(/class="brEntityImg (p|e)"[\s\S]*?src="([^"]+)"/g)];
-      const names = [...a.matchAll(/class="brEntityName">([^<]*)</g)].map((x) => decode(x[1]));
-      const pills = Object.fromEntries(
-        [...a.matchAll(/class="pl">([^<]*)<\/span>\s*<span class="pv">([^<]*)</g)].map((x) => [decode(x[1]), decode(x[2])])
-      );
-      const units = /^(\d+)\s*→\s*(\d+)$/.exec(pills["Einheiten"] ?? "");
-      if (imgs.length !== 2 || !units) throw new Error(`${file}: unreadable action in round ${no}`);
-      const attacker = unitFromImage(imgs[0][2]);
-      const target = unitFromImage(imgs[1][2]);
-      actions.push({
-        no: toInt(/Aktion #(\d+)/.exec(a)[1]),
-        attacker: { ...attacker, name: names[0] },
-        target: { ...target, name: names[1] },
-        damage: toInt(pills["Schaden"]),
-        unitsBefore: +units[1],
-        unitsAfter: +units[2],
-        hpAfter: toInt(pills["Lebensenergie"]),
-        killed: /class="brKill"/.test(a.split('class="brMeta"')[0].split('class="brArrow"')[1] ?? ""),
-        modifiers: parseModifiers(a.split('class="brMods"')[1] ?? ""),
+      const actionNo = toInt(/Aktion #(\d+)/.exec(a)[1]);
+      // One action can hold several events, each with its own line: the Lich's
+      // attack and its splash (layer 71, round 2, action 7).
+      const lines = a.split('class="brActionLine"').slice(1);
+      const announced = toInt(/class="brActionEvents">\s*(\d+)/.exec(a)[1]);
+      if (lines.length !== announced) throw new Error(`${file}: round ${no}, action ${actionNo}: ${lines.length} of ${announced} events read`);
+      lines.forEach((line, i) => {
+        const imgs = [...line.matchAll(/class="brEntityImg (p|e)"[\s\S]*?src="([^"]+)"/g)];
+        const names = [...line.matchAll(/class="brEntityName">([^<]*)</g)].map((x) => decode(x[1]));
+        const pills = Object.fromEntries(
+          [...line.matchAll(/class="pl">([^<]*)<\/span>\s*<span class="pv">([^<]*)</g)].map((x) => [decode(x[1]), decode(x[2])])
+        );
+        const units = /^(\d+)\s*→\s*(\d+)$/.exec(pills["Einheiten"] ?? "");
+        if (imgs.length !== 2 || !units) throw new Error(`${file}: unreadable action ${actionNo} in round ${no}`);
+        actions.push({
+          no: actionNo,
+          ...(i > 0 && { event: i + 1 }),
+          attacker: { ...unitFromImage(imgs[0][2]), name: names[0] },
+          target: { ...unitFromImage(imgs[1][2]), name: names[1] },
+          damage: toInt(pills["Schaden"]),
+          unitsBefore: +units[1],
+          unitsAfter: +units[2],
+          hpAfter: toInt(pills["Lebensenergie"]),
+          killed: /class="brKill"/.test(line.split('class="brMeta"')[0].split('class="brArrow"')[1] ?? ""),
+          modifiers: parseModifiers(line.split('class="brMods"')[1] ?? ""),
+        });
       });
     }
     rounds.push({ no, actions });
@@ -157,6 +164,6 @@ for (const f of readdirSync(src).filter((x) => /\.(txt|html?)$/i.test(x)).sort()
   const report = parseReport(readFileSync(join(src, f), "utf8"), f);
   const name = `floor-${String(report.floor).padStart(3, "0")}.json`;
   writeFileSync(join(out, name), JSON.stringify(report, null, 2) + "\n");
-  const n = report.rounds.reduce((s, r) => s + r.actions.length, 0);
+  const n = report.rounds.reduce((s, r) => s + r.actions.filter((a) => !a.event).length, 0);
   console.log(`${f} -> ${name}: ${report.result}, ${report.rounds.length} rounds, ${n} actions`);
 }

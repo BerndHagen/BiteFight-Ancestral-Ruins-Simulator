@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Reports with **Tier 7 or Tier 8 units, a Lich**, or a result the simulator gets wrong help most. Every report becomes an automated test.
+        Reports with **a Tier 7 unit acting in round 2, Tier 8 units, several Liches**, or a result the simulator gets wrong help most. Every report becomes an automated test.
   - type: input
     id: layer
     attributes:

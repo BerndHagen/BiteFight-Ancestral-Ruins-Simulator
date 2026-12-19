@@ -16,7 +16,7 @@ test("the published validation numbers match the report fixtures", () => {
   const layers = reports.map((r) => r.floor);
   assert.deepEqual(VALIDATION, {
     reports: reports.length,
-    actions: reports.reduce((s, r) => s + r.rounds.reduce((t, x) => t + x.actions.length, 0), 0),
+    actions: reports.reduce((s, r) => s + r.rounds.reduce((t, x) => t + x.actions.filter((a) => !a.event).length, 0), 0),
     firstLayer: Math.min(...layers),
     lastLayer: Math.max(...layers),
   });

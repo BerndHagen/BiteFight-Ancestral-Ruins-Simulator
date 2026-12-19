@@ -20,7 +20,7 @@ test("Blood Witch, default model: no direct attack on even rounds, typed splash 
   const sim = simulateBattle({ player: { t7: 100 }, enemy: { boneGiant: 100, broodmother: 1 }, options: { log: true } });
   const witch = attacks(sim, 2).filter((a) => a.attacker.unit === "t7");
   assert.ok(witch.length >= 2);
-  assert.ok(witch.every((a) => a.via === "bloodRain" && a.target.side === "enemy"), "only splash in round 2");
+  assert.ok(witch.every((a) => a.via === "lifeDrain" && a.target.side === "enemy"), "only splash in round 2");
   const brood = witch.find((a) => a.target.unit === "broodmother").damage;
   const spider = witch.find((a) => a.target.unit === "spiderling").damage;
   // Occult vs Monstrosity x1.5 on the Broodmother; Spiderlings are typeless.

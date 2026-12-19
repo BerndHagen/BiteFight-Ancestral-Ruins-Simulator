@@ -1,5 +1,5 @@
 // Stress test over random battles of every size and unit mix, including the
-// units no report covers yet (Tier 7, Tier 8, Lich). It cannot prove the
+// units the reports cover little or not at all (Tier 7, Tier 8, Lich). It cannot prove the
 // game's numbers; it proves the engine stays consistent on any layer.
 
 import { test } from "node:test";
