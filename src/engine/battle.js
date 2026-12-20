@@ -65,6 +65,7 @@ function makeGroup(def, unit, side, count, index) {
     wailRound: 0,
     hitsTaken: 0, // Bone Giant stacks
     damageBuff: 0, // Undead Cultist stacks, +0.10 each
+    splashLabel: 0, // type bonus of a Lich splash that did not happen; listed only
     alive: count > 0,
   };
 }
@@ -130,6 +131,17 @@ function chooseTarget(attacker, foes) {
     if (g.def.rank < best.def.rank) best = g;
   }
   return best;
+}
+
+/** Target of the Lich's splash: the slowest rearguard group; ties go to the bigger group, then the lower rank. */
+function splashTarget(foes) {
+  const rear = foes.filter((g) => g.alive && g.def.position === "rearguard");
+  if (!rear.length) return null;
+  return rear.reduce((x, y) => {
+    if (y.speed !== x.speed) return y.speed < x.speed ? y : x;
+    if (unitsOf(y) !== unitsOf(x)) return unitsOf(y) > unitsOf(x) ? y : x;
+    return y.def.rank < x.def.rank ? y : x;
+  });
 }
 
 /**
@@ -254,6 +266,8 @@ export function simulateBattle({ player, enemy, options = {} }) {
       mods.push({ id: "deadlyWail", side: target.side, value: -0.25, onTarget: true });
     if (mods && target.damageBuff > 0)
       mods.push({ id: "cultRitual", side: target.side, value: +target.damageBuff.toFixed(2), onTarget: true });
+    if (mods && target.splashLabel)
+      mods.push({ id: "typeWeakness", side: target.side, value: target.splashLabel, onTarget: true, listedOnly: true });
 
     const damage = roundHalfUp(count * attacker.def.atk * m);
     const before = unitsOf(target);
@@ -292,17 +306,22 @@ export function simulateBattle({ player, enemy, options = {} }) {
       }
     }
 
-    if (overkill !== false && has(attacker, "lichSplash") && target.def.position !== "rearguard") {
-      const rear = foes.filter((g) => g.alive && g.def.position === "rearguard");
-      if (rear.length) {
-        // Slowest rearguard group; ties go to the bigger group, then the lower rank.
-        const slowest = rear.reduce((x, y) => {
-          if (y.speed !== x.speed) return y.speed < x.speed ? y : x;
-          if (unitsOf(y) !== unitsOf(x)) return unitsOf(y) > unitsOf(x) ? y : x;
-          return y.def.rank < x.def.rank ? y : x;
-        });
-        // Layer 71, round 2, action 7: 20 damage destroyed the Ghouls, 10 hit
-        // the Banshees. The client lists the type modifier of the splash
+    if (has(attacker, "lichSplash") && target.def.position !== "rearguard") {
+      const slowest = splashTarget(foes);
+      attacker.splashLabel = 0;
+      if (slowest && overkill === false) {
+        // No kill, no splash. The client still lists the type bonus the splash
+        // would have had whenever the Lich is hit afterwards; it changes no
+        // damage (layer 72, round 2, actions 8 and 9: +50% from the Banshees).
+        // That it is a leftover of the splash is inferred: on layer 71 the
+        // splash happened and the next hit on the Lich lists nothing.
+        attacker.splashLabel = typeMultiplier(attacker.def.type, slowest.def.type) - 1;
+      } else if (slowest) {
+        // The unit card: 50% of the damage dealt. That is the full hit, excess
+        // included: on layer 71 (round 2, action 7) a hit of 20 destroyed the
+        // last Ghoul (at most 5 HP left) and 10 hit the Banshees. No report
+        // shows half of an odd number; rounding down is the player tools' rule.
+        // The client lists the type modifier of the splash
         // target (+50%), but the damage does not include it.
         const splash = Math.floor(damage * 0.5);
         const type = typeMultiplier(attacker.def.type, slowest.def.type);

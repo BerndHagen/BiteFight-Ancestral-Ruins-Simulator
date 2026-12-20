@@ -46,6 +46,30 @@ test("Lich: destroying a vanguard group splashes half the damage onto the slowes
   assert.equal(splash.damage, Math.floor(hit.damage * 0.5));
 });
 
+test("Lich: the splash is half the damage dealt, not a share of its attack", () => {
+  // The same Liches hit Ghouls at x0.5 and Vampire Thralls at x1; the splash
+  // follows the damage.
+  const hits = ["t2", "t3"].map((van) => {
+    const sim = simulateBattle({ player: { [van]: 1, t5: 5 }, enemy: { lich: 2 }, options: { log: true } });
+    const all = sim.log.flatMap((r) => r.actions.filter((a) => a.type === "attack"));
+    const i = all.findIndex((a) => a.attacker.unit === "lich" && a.target.unit === van && a.killed);
+    assert.ok(i >= 0, `the Lich destroys ${van}`);
+    assert.equal(all[i + 1].via, "lichSplash");
+    assert.equal(all[i + 1].damage, all[i].damage / 2);
+    return all[i].damage;
+  });
+  assert.notEqual(hits[0], hits[1], "the two hits differ, so a fixed share of the attack would fail");
+});
+
+test("Lich: no splash without a kill, and none when it destroys a rearguard group", () => {
+  const lichActions = (player) =>
+    attacks(simulateBattle({ player, enemy: { lich: 1 }, options: { log: true } }), 1)
+      .filter((a) => a.attacker.unit === "lich")
+      .map((a) => [a.target.unit, a.killed, a.via]);
+  assert.deepEqual(lichActions({ t2: 10, t5: 1 }), [["t2", false, null]], "the Ghouls survive");
+  assert.deepEqual(lichActions({ t4: 1, t5: 1 }), [["t5", true, null]], "no vanguard");
+});
+
 test("Wraith/Bonewing order: the general rule and the community parity rule differ, and the engine says so", () => {
   const enemy = { wraith: 5, bonewing: 5, cultist: 1, bloatedCorpse: 1 };
   const player = { t3: 30 };

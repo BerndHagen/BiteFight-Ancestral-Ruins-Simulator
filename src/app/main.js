@@ -77,7 +77,7 @@ function buildEnemyRows() {
   $("#enemy-rows").innerHTML = ENEMY_IDS.map((id) => {
     const d = ENEMY_UNITS[id];
     const ab = d.abilities.length ? esc(ABILITIES[d.abilities[0]].name) : "No ability";
-    const badge = d.source === "community" ? communityBadge("The layer 71 report confirms type, row, Speed and the splash, and fits 40 attack (39 would fit too). HP and army strength come from player tools.") : "";
+    const badge = d.source === "community" ? communityBadge("Only the army strength is unconfirmed; it comes from player tools. Everything else is confirmed by the unit card and the battle reports.") : "";
     return `<div class="gt-row" role="row" data-enemy="${id}">
       <span role="cell" class="unit-cell">${portrait(id, "enemy")}
         <span class="unit-text"><span class="unit-name">${esc(d.name)}</span>
@@ -233,8 +233,10 @@ function resultCard(title, e, { actions = "", cap = effectiveCap(), enemy = stat
   if (e.orderAmbiguous)
     notes.push(`<p class="note">Wraith and Bonewing meet at equal Speed in a situation no recorded report covers. Both possible attack orders were checked; the worse one is shown.</p>`);
   const community = PLAYER_IDS.filter((id) => e.player[id] > 0 && isUnverified(PLAYER_UNITS[id]));
-  if (community.length || (enemy.lich ?? 0) > 0)
-    notes.push(`<p class="note">Includes ${[...community.map((id) => nameOf(id, "player")), ...(enemy.lich ? ["Lich"] : [])].join(", ")}, whose stats or abilities are not yet fully confirmed in the game. Treat the result as an estimate.</p>`);
+  if ((enemy.lich ?? 0) > 0 && state.gameCap !== layerCap(enemy))
+    notes.push(`<p class="note">The Lich's army strength (${ENEMY_UNITS.lich.strength}) comes from player tools, so the limit of ${n(cap)} may be off. Enter the limit the game shows under <b>In-game cap</b> to check it. The battle itself is not affected.</p>`);
+  if (community.length)
+    notes.push(`<p class="note">Includes ${community.map((id) => nameOf(id, "player")).join(", ")}, whose stats or abilities are not yet fully confirmed in the game. Treat the result as an estimate.</p>`);
 
   return `<div class="result-head">
       <h3>${esc(title)}</h3>
@@ -339,7 +341,7 @@ function modChip(m) {
   switch (m.id) {
     case "typeWeakness":
       if (m.listedOnly) {
-        text = `Type ${pct(m.value)} listed by the game, not applied`;
+        text = `${m.onTarget ? "Lich's splash type" : "Type"} ${pct(m.value)} listed by the game, not applied`;
         tone = "info";
         break;
       }
@@ -673,9 +675,11 @@ function renderRules() {
       .map((id) => {
         const d = unitDef(id);
         const name = side === "player" ? `${RACES.vampire.units[id].name} / ${RACES.werewolf.units[id].name}` : d.name;
+        // The table shows type, row and ability; the Lich's open army strength is not in it.
+        const confirmed = !isUnverified(d) || ["type", "position", "abilities"].every((f) => d.verifiedFields?.includes(f));
         const ab = d.abilities.map((a) => `<b>${esc(ABILITIES[a].name)}.</b> ${esc(ABILITIES[a].text)}`).join(" ");
         return `<tr><td>${esc(name)}</td><td>${TYPE_LABELS[d.type]}</td><td>${POSITION_LABELS[d.position]}</td><td>${ab || "None"}</td><td>${
-          !isUnverified(d) ? '<span class="badge game">game</span>' : '<span class="badge community">unverified</span>'
+          confirmed ? '<span class="badge game">game</span>' : '<span class="badge community">unverified</span>'
         }</td></tr>`;
       })
       .join("");
@@ -704,20 +708,20 @@ function renderRules() {
         <li>The Undead Cultist's buff fires whenever it survives a hit, not at the end of the round as the game text says (layers 63 and 64).</li>
         <li>Soul Harvest counts every group still alive, both sides, not the fallen ones as the game text says: 13 groups alive gave +130% (layer 64).</li>
         <li>A Spiderling acts before a Bonewing at equal Speed even when they are the last two enemy groups (layer 61, round 4); a community tool assumed the opposite.</li>
-        <li>When the Lich destroys a vanguard group, the splash hits your slowest rearguard group. The game lists a type bonus on the splash but does not add it to the damage (layer 71, round 2).</li>
+        <li>When the Lich destroys a vanguard group, half the damage of the hit also strikes your slowest rearguard group. The whole hit counts, not just the HP the group had left: a hit of 20 on the last Ghoul gave 10. The game lists a type bonus on the splash but does not add it to the damage (layer 71, round 2). Without a kill there is no splash, yet the game lists a type bonus when the Lich is hit next; it changes nothing either (layers 72 and 73, round 2).</li>
       </ul>
     </div>
     <div>
       <h3>Not yet confirmed</h3>
       <ul>
-        <li><b>Life Drain of the Blood Witch / Blood Moon Oracle.</b> All stats are confirmed by the unit card, which says: 25% of its attack as damage to the enemy rearguard every second round. It does not say whether the normal attack still happens in those rounds. The simulator follows the player tools (ruins-helper.site and its German port on feuser.biz): no normal attack, and 25% of units × attack with type advantage to every enemy rearguard group. The layer 71 report shows no Life Drain in round 1; the recorded Witch fell before her second turn.</li>
+        <li><b>Life Drain of the Blood Witch / Blood Moon Oracle.</b> All stats are confirmed by the unit card, which says: 25% of its attack as damage to the enemy rearguard every second round. It does not say whether the normal attack still happens in those rounds. The simulator follows the player tools (ruins-helper.site and its German port on feuser.biz): no normal attack, and 25% of units × attack with type advantage to every enemy rearguard group. The layer 71 to 73 reports show no Life Drain in round 1; all three recorded Witches fell before their second turn.</li>
         <li><b>Tier 8, Rotmaw / Hellmaw.</b> Only the army strength (30) is visible in the game before layer 90. Everything else comes from the same player tools: ignores types, excess damage carries over once.</li>
-        <li><b>Lich: exact attack, HP and army strength.</b> Layer 71 fits 40 attack (39 would fit too) and at most 30 HP; the player tools say 40 and 25. The splash was seen once, against Ghouls, where half the damage dealt and a quarter of the Lich's attack are the same number. The simulator uses half the damage dealt, rounded down.</li>
+        <li><b>Lich: army strength.</b> Its unit card confirms everything else but does not show the army strength. The value of 30 comes from the player tools; the layer 72 report proves at least 27. It only affects the army strength limit, not the battle. Also open: how the splash is rounded when the damage is odd. The simulator rounds down.</li>
         <li><b>Wraith and Bonewing at equal Speed</b> once your Bat Swarm and Banshee are gone: a community tool says the order then depends on how many groups are alive. No report covers it, so the optimizer accepts only armies that win under both orders.</li>
         <li><b>Giant's Wrath reset and Aura of Dread stacking</b> did not occur in the recorded reports; they follow the game text and the community tools.</li>
         <li><b>English names</b> of Tier 7/8, of Life Drain and of some werewolf units are translations until confirmed in the English client.</li>
       </ul>
-      <p>Have a battle report that disagrees, or one with a Blood Witch acting in round 2, Tier 8 or several Liches? Open an issue on the project page with the report; each new report becomes a test.</p>
+      <p>Have a battle report that disagrees, or one with a Blood Witch acting in round 2, or Tier 8? Open an issue on the project page with the report; each new report becomes a test.</p>
     </div>
   </div>
   <h3>Your units</h3>

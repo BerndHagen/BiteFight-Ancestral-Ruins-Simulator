@@ -121,10 +121,14 @@ export const ABILITIES = {
     text: "Spawns 10 Spiderlings at the end of every round. Each has 1 attack, 1 HP and a Speed of 6.",
     source: "game",
   },
+  // German client, unit card: "Wenn diese Einheit eine Meute an der Front
+  // vernichtet, werden zusätzlich 50 % des verursachten Schadens der
+  // langsamsten Meute aus deiner Nachhut zugefügt." The card shows no name for
+  // the ability; "Death Splash" is ours.
   lichSplash: {
     name: "Death Splash",
     text:
-      "When it destroys a vanguard group, 50% of the damage splashes onto your slowest rearguard group. (Seen once, on layer 71; the in-game ability text is not known yet.)",
+      "When this unit destroys a vanguard group, 50% of the damage dealt is also inflicted on the slowest group in your rearguard.",
     source: "game",
   },
   swarm: {
@@ -164,8 +168,8 @@ export const PLAYER_UNITS = {
   }),
   // Tier 7 unlocks after layer 70. Army strength 18 is shown in the client.
   // Every value is read from its unit card. How Life Drain plays out is still a
-  // community model: in the layer 71 report the single Witch fell before her
-  // turn in round 2.
+  // community model: in the layer 71 to 73 reports the single Witch fell
+  // before her turn in round 2.
   t7: tier(7, {
     atk: 14, hp: 8, speed: 3, strength: 18, blood: 90, recruitMinutes: 45,
     position: "rearguard", type: "occult", abilities: ["lifeDrain"], source: "game",
@@ -250,13 +254,15 @@ export const ENEMY_UNITS = {
     name: "Broodmother", de: "Brutmutter", atk: 9, hp: 18, speed: 2, strength: 25,
     position: "rearguard", type: "monstrosity", abilities: ["broodSpawn"], source: "game",
   }),
-  // First met on layer 71. That report confirms type, row, Speed and the
-  // splash, and allows 39 or 40 attack and at most 30 HP. The exact attack
-  // and HP, and the army strength, come from player tools.
+  // First met on layer 71. Type, row, Speed, attack, HP and the ability are
+  // read from its unit card, and the layer 71 to 73 reports agree. The card
+  // does not show the army strength.
+  // The army strength of 30 comes from player tools; the army accepted on
+  // layer 72 (strength 724) proves at least 27.
   lich: foe(10, {
     name: "Lich", de: "Lich", atk: 40, hp: 25, speed: 3, strength: 30,
     position: "rearguard", type: "occult", abilities: ["lichSplash"], source: "community",
-    verifiedFields: ["type", "position", "speed"],
+    verifiedFields: ["atk", "hp", "type", "position", "speed", "abilities"],
   }),
   // Spawned by the Broodmother; never part of a layer's starting formation.
   spiderling: foe(11, {
