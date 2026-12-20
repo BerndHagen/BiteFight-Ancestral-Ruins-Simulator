@@ -25,7 +25,6 @@ Not yet confirmed in the game, and marked *unverified* in the interface:
 
 - **Life Drain**, the ability of Tier 7 (Blood Witch / Blood Moon Oracle): her stats are confirmed by the unit card, but no report shows the ability yet. The card does not say whether she still makes her normal attack in those rounds; the simulator follows the player tools ([ruins-helper.site](https://ruins-helper.site/) and its German port on [feuser.biz](https://www.feuser.biz/bitefight-wiki/ruinen-der-vorzeit/ruinen-der-vorzeit-strategie-tool)) and leaves it out.
 - **Tier 8** (Rotmaw / Hellmaw): only its army strength (30) is visible before layer 90; the rest comes from the same tools.
-- **Army strength of the Lich** (met on layer 71): the value of 30 comes from player tools. It only affects the army strength limit, not the battle; all other stats and the splash are confirmed by its unit card.
 - **Wraith vs. Bonewing order** once your Bat Swarm and Banshee are gone: a community rule no report covers yet. The optimizer accepts only armies that win under both orders.
 - English names of Tier 7/8, of Life Drain and of some werewolf units, until confirmed in the English client.
 

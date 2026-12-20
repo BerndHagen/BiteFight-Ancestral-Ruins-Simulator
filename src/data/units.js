@@ -256,13 +256,11 @@ export const ENEMY_UNITS = {
   }),
   // First met on layer 71. Type, row, Speed, attack, HP and the ability are
   // read from its unit card, and the layer 71 to 73 reports agree. The card
-  // does not show the army strength.
-  // The army strength of 30 comes from player tools; the army accepted on
-  // layer 72 (strength 724) proves at least 27.
+  // does not show the army strength; it follows from the limit of layer 74:
+  // 750, of which the other enemies make up 690 and two Liches the rest.
   lich: foe(10, {
     name: "Lich", de: "Lich", atk: 40, hp: 25, speed: 3, strength: 30,
-    position: "rearguard", type: "occult", abilities: ["lichSplash"], source: "community",
-    verifiedFields: ["atk", "hp", "type", "position", "speed", "abilities"],
+    position: "rearguard", type: "occult", abilities: ["lichSplash"], source: "game",
   }),
   // Spawned by the Broodmother; never part of a layer's starting formation.
   spiderling: foe(11, {

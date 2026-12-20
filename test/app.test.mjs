@@ -8,12 +8,24 @@ import { simulateBattle } from "../src/engine/battle.js";
 
 const page = (name) => readFileSync(new URL(`./fixtures/pages/${name}`, import.meta.url), "utf8");
 const LAYER_62 = { skeleton: 12, zombie: 4, cultist: 14, bonewing: 16, bloatedCorpse: 13, wraith: 10, revenant: 10, boneGiant: 7, broodmother: 2 };
+const LAYER_74 = { skeleton: 12, zombie: 10, cultist: 19, bonewing: 7, bloatedCorpse: 16, wraith: 10, revenant: 10, boneGiant: 5, broodmother: 6, lich: 2 };
 
 test("layer page text: enemy formation and army strength cap", () => {
   const r = parseLayerText(page("layer-062-de.txt"));
   assert.deepEqual(r.enemy, LAYER_62);
   assert.equal(r.cap, 630);
   assert.deepEqual(r.warnings, []);
+});
+
+test("layer 74 page text: a formation with Liches, and the Lich's army strength", () => {
+  const r = parseLayerText(page("layer-074-de.txt"));
+  assert.deepEqual(r.enemy, LAYER_74);
+  assert.equal(r.cap, 750);
+  assert.deepEqual(r.warnings, [], "attack and HP on every card match the catalogue");
+  // The cards do not show army strength, but the limit is the sum of it.
+  const { lich, ...others } = LAYER_74;
+  assert.equal((r.cap - layerCap(others)) / lich, 30);
+  assert.equal(layerCap(LAYER_74), r.cap);
 });
 
 test("Nourishing Pits text: units ready per tier", () => {

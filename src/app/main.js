@@ -77,11 +77,10 @@ function buildEnemyRows() {
   $("#enemy-rows").innerHTML = ENEMY_IDS.map((id) => {
     const d = ENEMY_UNITS[id];
     const ab = d.abilities.length ? esc(ABILITIES[d.abilities[0]].name) : "No ability";
-    const badge = d.source === "community" ? communityBadge("Only the army strength is unconfirmed; it comes from player tools. Everything else is confirmed by the unit card and the battle reports.") : "";
     return `<div class="gt-row" role="row" data-enemy="${id}">
       <span role="cell" class="unit-cell">${portrait(id, "enemy")}
         <span class="unit-text"><span class="unit-name">${esc(d.name)}</span>
-        <span class="ability-line"><span class="ability" tabindex="0" data-tip="${esc(abilityTip(d) || "No passive ability.")}">${ab}</span>${badge}</span></span></span>
+        <span class="ability-line"><span class="ability" tabindex="0" data-tip="${esc(abilityTip(d) || "No passive ability.")}">${ab}</span></span></span></span>
       <span role="cell" class="c">${typeIcon(d.type)}</span>
       <span role="cell">${rowBadge(d.position)}</span>
       <span role="cell" class="r num">${d.atk}</span>
@@ -233,8 +232,6 @@ function resultCard(title, e, { actions = "", cap = effectiveCap(), enemy = stat
   if (e.orderAmbiguous)
     notes.push(`<p class="note">Wraith and Bonewing meet at equal Speed in a situation no recorded report covers. Both possible attack orders were checked; the worse one is shown.</p>`);
   const community = PLAYER_IDS.filter((id) => e.player[id] > 0 && isUnverified(PLAYER_UNITS[id]));
-  if ((enemy.lich ?? 0) > 0 && state.gameCap !== layerCap(enemy))
-    notes.push(`<p class="note">The Lich's army strength (${ENEMY_UNITS.lich.strength}) comes from player tools, so the limit of ${n(cap)} may be off. Enter the limit the game shows under <b>In-game cap</b> to check it. The battle itself is not affected.</p>`);
   if (community.length)
     notes.push(`<p class="note">Includes ${community.map((id) => nameOf(id, "player")).join(", ")}, whose stats or abilities are not yet fully confirmed in the game. Treat the result as an estimate.</p>`);
 
@@ -675,11 +672,9 @@ function renderRules() {
       .map((id) => {
         const d = unitDef(id);
         const name = side === "player" ? `${RACES.vampire.units[id].name} / ${RACES.werewolf.units[id].name}` : d.name;
-        // The table shows type, row and ability; the Lich's open army strength is not in it.
-        const confirmed = !isUnverified(d) || ["type", "position", "abilities"].every((f) => d.verifiedFields?.includes(f));
         const ab = d.abilities.map((a) => `<b>${esc(ABILITIES[a].name)}.</b> ${esc(ABILITIES[a].text)}`).join(" ");
         return `<tr><td>${esc(name)}</td><td>${TYPE_LABELS[d.type]}</td><td>${POSITION_LABELS[d.position]}</td><td>${ab || "None"}</td><td>${
-          confirmed ? '<span class="badge game">game</span>' : '<span class="badge community">unverified</span>'
+          !isUnverified(d) ? '<span class="badge game">game</span>' : '<span class="badge community">unverified</span>'
         }</td></tr>`;
       })
       .join("");
@@ -696,7 +691,7 @@ function renderRules() {
         <li><b>Target.</b> The enemy vanguard first; the rearguard only once no vanguard is left. Banshees/Phantom Stalkers and Bonewings go for the rearguard. Within the row: lowest Speed, then most units, then lowest rank.</li>
         <li><b>Damage</b> = units × attack × every modifier, multiplied together, rounded half up. Units left = HP left ÷ HP per unit, rounded up. Excess damage is lost.</li>
         <li><b>Types.</b> Brute beats Occult, Occult beats Monstrosity, Monstrosity beats Brute: ×1.5 with the advantage, ×0.5 against it. Undead Resilience replaces the type multiplier with ×0.5. Wraiths and Spiderlings ignore types.</li>
-        <li><b>Layer cap.</b> Your army strength may not exceed the army strength of the enemy formation.</li>
+        <li><b>Layer cap.</b> Your army strength may not exceed the army strength of the enemy formation. The limits shown on layers 62 and 74 match exactly.</li>
         <li><b>Defeat</b> costs every unit sent. After a victory the survivors return.</li>
       </ul>
       <h3>Found in the reports</h3>
@@ -716,7 +711,7 @@ function renderRules() {
       <ul>
         <li><b>Life Drain of the Blood Witch / Blood Moon Oracle.</b> All stats are confirmed by the unit card, which says: 25% of its attack as damage to the enemy rearguard every second round. It does not say whether the normal attack still happens in those rounds. The simulator follows the player tools (ruins-helper.site and its German port on feuser.biz): no normal attack, and 25% of units × attack with type advantage to every enemy rearguard group. The layer 71 to 73 reports show no Life Drain in round 1; all three recorded Witches fell before their second turn.</li>
         <li><b>Tier 8, Rotmaw / Hellmaw.</b> Only the army strength (30) is visible in the game before layer 90. Everything else comes from the same player tools: ignores types, excess damage carries over once.</li>
-        <li><b>Lich: army strength.</b> Its unit card confirms everything else but does not show the army strength. The value of 30 comes from the player tools; the layer 72 report proves at least 27. It only affects the army strength limit, not the battle. Also open: how the splash is rounded when the damage is odd. The simulator rounds down.</li>
+        <li><b>Lich: rounding of the splash.</b> No report shows a splash from an odd damage number yet. The simulator rounds down, as the player tools do; the difference is 1 damage.</li>
         <li><b>Wraith and Bonewing at equal Speed</b> once your Bat Swarm and Banshee are gone: a community tool says the order then depends on how many groups are alive. No report covers it, so the optimizer accepts only armies that win under both orders.</li>
         <li><b>Giant's Wrath reset and Aura of Dread stacking</b> did not occur in the recorded reports; they follow the game text and the community tools.</li>
         <li><b>English names</b> of Tier 7/8, of Life Drain and of some werewolf units are translations until confirmed in the English client.</li>
