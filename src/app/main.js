@@ -93,7 +93,6 @@ function buildEnemyRows() {
 }
 
 const UNVERIFIED_UNIT = {
-  t7: "All stats are confirmed in the game. How Life Drain plays out on every second round is not: no battle report shows it yet.",
   t8: "Only the army strength is confirmed in the game. Attack, HP, Speed, Blood Essence cost and the ability come from player tools.",
 };
 
@@ -231,6 +230,8 @@ function resultCard(title, e, { actions = "", cap = effectiveCap(), enemy = stat
     notes.push(`<p class="note">The Undead Cultist gets to act, and its buff goes to a random enemy. This army loses in at least one possible outcome. Kill the Cultist in round 1 (Banshees go for it first) for an exact result.</p>`);
   if (e.orderAmbiguous)
     notes.push(`<p class="note">Wraith and Bonewing meet at equal Speed in a situation no recorded report covers. Both possible attack orders were checked; the worse one is shown.</p>`);
+  if (e.lifeDrainOpen)
+    notes.push(`<p class="note">${esc(nameOf("t7", "player"))} uses Life Drain in a situation no recorded report covers: with a Revenant alive, with no enemy rearguard left, or on an Undead Cultist that survives it. Treat the result as an estimate.</p>`);
   const community = PLAYER_IDS.filter((id) => e.player[id] > 0 && isUnverified(PLAYER_UNITS[id]));
   if (community.length)
     notes.push(`<p class="note">Includes ${community.map((id) => nameOf(id, "player")).join(", ")}, whose stats or abilities are not yet fully confirmed in the game. Treat the result as an estimate.</p>`);
@@ -329,6 +330,7 @@ const MOD_LABELS = {
   spectralWrath: "Spectral Wrath",
   giantsWrath: "Giant's Wrath",
   cultRitual: "Plague Empowerment",
+  lifeDrain: "Life Drain",
 };
 
 function modChip(m) {
@@ -382,13 +384,14 @@ function renderLog() {
     .map((r) => {
       let no = 0;
       const rows = r.actions
-        .map((a) => {
+        .map((a, i) => {
           if (a.type === "spawn")
             return `<li class="event"><span class="act-no"></span><span class="event-text">End of round: the Broodmother spawns ${a.count} Spiderlings.</span></li>`;
           if (a.type === "buff")
             return `<li class="event"><span class="act-no"></span><span class="event-text">Plague Empowerment: the Cultist survived the hit, so ${esc(nameOf(a.target, a.side))} (random pick) now deals +${Math.round(a.total * 100)}% damage.</span></li>`;
-          // As in the game, the Lich's splash belongs to the action before it.
-          const sameAction = a.via === "lichSplash";
+          // As in the game, the Lich's splash belongs to the action before it,
+          // and Life Drain is one action however many groups it hits.
+          const sameAction = a.via === "lichSplash" || (a.via === "lifeDrain" && r.actions[i - 1]?.via === "lifeDrain");
           if (!sameAction) no++;
           const via = a.via ? `<span class="via">${esc({ lifeDrain: "splash", overkill: "overkill", lichSplash: "splash" }[a.via] ?? a.via)}</span>` : "";
           return `<li class="action ${a.attacker.side}">
@@ -704,19 +707,20 @@ function renderRules() {
         <li>Soul Harvest counts every group still alive, both sides, not the fallen ones as the game text says: 13 groups alive gave +130% (layer 64).</li>
         <li>A Spiderling acts before a Bonewing at equal Speed even when they are the last two enemy groups (layer 61, round 4); a community tool assumed the opposite.</li>
         <li>When the Lich destroys a vanguard group, half the damage of the hit also strikes your slowest rearguard group. The whole hit counts, not just the HP the group had left: a hit of 20 on the last Ghoul gave 10. The game lists a type bonus on the splash but does not add it to the damage (layer 71, round 2). Without a kill there is no splash, yet the game lists a type bonus when the Lich is hit next; it changes nothing either (layers 72 and 73, round 2).</li>
+        <li>Every second round, Life Drain replaces the normal attack of the Blood Witch / Blood Moon Oracle: every enemy rearguard group takes 25% of units × attack, with type advantage. 12 Witches dealt 63 to the Broodmothers and 42 each to Wraiths, Liches, Spiderlings and Bonewings (layer 74, round 2).</li>
       </ul>
     </div>
     <div>
       <h3>Not yet confirmed</h3>
       <ul>
-        <li><b>Life Drain of the Blood Witch / Blood Moon Oracle.</b> All stats are confirmed by the unit card, which says: 25% of its attack as damage to the enemy rearguard every second round. It does not say whether the normal attack still happens in those rounds. The simulator follows the player tools (ruins-helper.site and its German port on feuser.biz): no normal attack, and 25% of units × attack with type advantage to every enemy rearguard group. The layer 71 to 73 reports show no Life Drain in round 1; all three recorded Witches fell before their second turn.</li>
-        <li><b>Tier 8, Rotmaw / Hellmaw.</b> Only the army strength (30) is visible in the game before layer 90. Everything else comes from the same player tools: ignores types, excess damage carries over once.</li>
+        <li><b>Life Drain in rare situations.</b> No report shows it with a Revenant alive (the simulator applies Dread Paralysis), with no enemy rearguard left (she then does nothing that round), or on an Undead Cultist that survives it (no buff). A result that depends on one of these says so.</li>
+        <li><b>Tier 8, Rotmaw / Hellmaw.</b> Only the army strength (30) is visible in the game before layer 90. Everything else comes from player tools (ruins-helper.site and its German port on feuser.biz): ignores types, excess damage carries over once.</li>
         <li><b>Lich: rounding of the splash.</b> No report shows a splash from an odd damage number yet. The simulator rounds down, as the player tools do; the difference is 1 damage.</li>
         <li><b>Wraith and Bonewing at equal Speed</b> once your Bat Swarm and Banshee are gone: a community tool says the order then depends on how many groups are alive. No report covers it, so the optimizer accepts only armies that win under both orders.</li>
         <li><b>Giant's Wrath reset and Aura of Dread stacking</b> did not occur in the recorded reports; they follow the game text and the community tools.</li>
         <li><b>English names</b> of Tier 7/8, of Life Drain and of some werewolf units are translations until confirmed in the English client.</li>
       </ul>
-      <p>Have a battle report that disagrees, or one with a Blood Witch acting in round 2, or Tier 8? Open an issue on the project page with the report; each new report becomes a test.</p>
+      <p>Have a battle report that disagrees, or one with Tier 8? Open an issue on the project page with the report; each new report becomes a test.</p>
     </div>
   </div>
   <h3>Your units</h3>

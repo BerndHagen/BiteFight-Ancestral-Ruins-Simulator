@@ -114,6 +114,7 @@ export function createEvaluator(enemy, engineOptions = {}) {
       cultistActs: rolled,
       allPicksChecked: complete,
       orderAmbiguous: ambiguous,
+      lifeDrainOpen: outcomes.some((r) => r.lifeDrainOpen),
       battles: outcomes.length,
       committed: PLAYER_IDS.reduce((s, id) => s + (player[id] || 0) * PLAYER_UNITS[id].blood, 0),
       strength: PLAYER_IDS.reduce((s, id) => s + (player[id] || 0) * PLAYER_UNITS[id].strength, 0),

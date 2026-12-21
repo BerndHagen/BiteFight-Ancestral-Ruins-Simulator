@@ -36,6 +36,7 @@ const MODIFIER_BY_NAME = {
   "Zorn des Giganten": "giantsWrath",
   "Von der Schippe gesprungen": "cheatedDeath",
   "Seuchenstärkung": "cultRitual",
+  "Lebensraub": "lifeDrain",
 };
 
 const decode = (s) =>

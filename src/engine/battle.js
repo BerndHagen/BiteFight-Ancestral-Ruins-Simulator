@@ -13,17 +13,6 @@ export const DEFAULT_OPTIONS = Object.freeze({
   /** Round limit. A battle still running after it counts as a defeat. */
   maxRounds: 50,
   /**
-   * Blood Witch (T7) model, all community models:
-   * "rearTyped" (default): on even rounds no direct attack; every enemy
-   *   rearguard group takes 25% of units x attack, with type advantage and the
-   *   Revenant's aura applied (the model of ruins-helper.site and its German
-   *   port on feuser.biz).
-   * "rearRaw": the same without type and aura.
-   * "splashOnEven": a normal attack every round, plus 25% of the damage dealt
-   *   to every enemy rearguard group on even rounds.
-   */
-  witchModel: "rearTyped",
-  /**
    * Order of Wraith and Bonewing when both are alive with equal Speed. "rank":
    * the general rule (Wraith, rank 6, first). "parity": the community rule that
    * Bonewing goes first when your Bat Swarm and Banshee are both gone and the
@@ -115,33 +104,19 @@ function chooseTarget(attacker, foes) {
   const van = living.filter((g) => g.def.position !== "rearguard");
   const goesRear = has(attacker, "deadlyWail") || has(attacker, "diveAttack");
   const row = goesRear && rear.length ? rear : van.length ? van : rear;
-  let best = row[0];
-  for (let i = 1; i < row.length; i++) {
-    const g = row[i];
-    if (g.speed !== best.speed) {
-      if (g.speed < best.speed) best = g;
-      continue;
-    }
-    const gu = unitsOf(g);
-    const bu = unitsOf(best);
-    if (gu !== bu) {
-      if (gu > bu) best = g;
-      continue;
-    }
-    if (g.def.rank < best.def.rank) best = g;
-  }
-  return best;
+  return row.reduce((best, g) => (targetOrder(g, best) < 0 ? g : best));
+}
+
+/** Sorts groups of one row by who is hit first: lowest Speed, most units, lowest rank. */
+function targetOrder(a, b) {
+  return a.speed - b.speed || unitsOf(b) - unitsOf(a) || a.def.rank - b.def.rank;
 }
 
 /** Target of the Lich's splash: the slowest rearguard group; ties go to the bigger group, then the lower rank. */
 function splashTarget(foes) {
   const rear = foes.filter((g) => g.alive && g.def.position === "rearguard");
   if (!rear.length) return null;
-  return rear.reduce((x, y) => {
-    if (y.speed !== x.speed) return y.speed < x.speed ? y : x;
-    if (unitsOf(y) !== unitsOf(x)) return unitsOf(y) > unitsOf(x) ? y : x;
-    return y.def.rank < x.def.rank ? y : x;
-  });
+  return rear.reduce((best, g) => (targetOrder(g, best) < 0 ? g : best));
 }
 
 /**
@@ -169,6 +144,7 @@ export function simulateBattle({ player, enemy, options = {} }) {
   const sideAlive = (s) => sides[s].some((g) => g.alive);
   let cultistRolls = 0;
   const orderCtx = { parityRule: opt.bonewingWraithOrder === "parity", parityRound: false, orderAmbiguous: false };
+  let lifeDrainOpen = false;
   let round = 0;
   let roundLog = null;
   let firstAttackOfRound = true;
@@ -207,19 +183,8 @@ export function simulateBattle({ player, enemy, options = {} }) {
     const mods = log ? [] : null;
     const count = unitsOf(attacker);
 
-    // Blood Witch, community models: no direct attack on even rounds.
-    if (has(attacker, "lifeDrain") && opt.witchModel !== "splashOnEven" && round % 2 === 0) {
-      const typed = opt.witchModel === "rearTyped";
-      const aura = typed && attacker.def.position === "rearguard" && foes.some((g) => g.alive && has(g, "dreadParalysis")) ? 0.85 : 1;
-      for (const g of foes.filter((x) => x.alive && x.def.position === "rearguard")) {
-        const type = typed && !has(g, "swarm") ? typeMultiplier(attacker.def.type, g.def.type) : 1;
-        const dmg = roundHalfUp(count * attacker.def.atk * aura * 0.25 * type);
-        if (dmg <= 0) continue;
-        const before = unitsOf(g);
-        applyDamage(g, dmg, null, null);
-        log && roundLog.push(entry(attacker, g, dmg, before, [], "lifeDrain"));
-      }
-      firstAttackOfRound = false;
+    if (has(attacker, "lifeDrain") && round % 2 === 0) {
+      lifeDrain(attacker, foes, count);
       return;
     }
 
@@ -331,14 +296,41 @@ export function simulateBattle({ player, enemy, options = {} }) {
         log && roundLog.push(entry(attacker, slowest, splash, b3, splashMods, "lichSplash"));
       }
     }
+  }
 
-    if (has(attacker, "lifeDrain") && opt.witchModel === "splashOnEven" && round % 2 === 0) {
-      const splash = roundHalfUp(damage * 0.25);
-      for (const g of foes.filter((x) => x.alive && x.def.position === "rearguard")) {
-        const b4 = unitsOf(g);
-        applyDamage(g, splash, null, null);
-        log && roundLog.push(entry(attacker, g, splash, b4, [], "lifeDrain"));
+  /**
+   * The Blood Witch's turn in every second round (layer 74, round 2, action 7):
+   * no normal attack; instead every enemy rearguard group takes 25% of units x
+   * attack, with type advantage (Broodmother 63, the others 42 from 12
+   * Witches). The groups are hit in the usual target order: Wraith and
+   * Broodmother (Speed 2), Lich (3), Spiderlings and Bonewing (4).
+   *
+   * Three details are still open and set `lifeDrainOpen`: whether she attacks
+   * normally when no enemy rearguard is left (here she does nothing), whether a
+   * living Revenant weakens the damage (here it does, as with her normal
+   * attack), and whether a Cultist that survives it hands out its buff (here
+   * it does not).
+   */
+  function lifeDrain(attacker, foes, count) {
+    firstAttackOfRound = false;
+    const rear = foes.filter((g) => g.alive && g.def.position === "rearguard").sort(targetOrder);
+    const aura = foes.some((g) => g.alive && has(g, "dreadParalysis"));
+    if (!rear.length || aura) lifeDrainOpen = true;
+    for (const g of rear) {
+      const type = has(g, "swarm") ? 1 : typeMultiplier(attacker.def.type, g.def.type);
+      const mods = log ? [] : null;
+      if (mods) {
+        if (type !== 1) mods.push({ id: "typeWeakness", side: attacker.side, value: type - 1 });
+        mods.push({ id: "lifeDrain", side: attacker.side, value: -0.75 });
+        if (aura) mods.push({ id: "dreadParalysis", side: attacker.side, value: -0.15 });
+        if (g.wailRound === round) mods.push({ id: "deadlyWail", side: g.side, value: -0.25, onTarget: true });
+        if (g.damageBuff > 0) mods.push({ id: "cultRitual", side: g.side, value: +g.damageBuff.toFixed(2), onTarget: true });
       }
+      const damage = roundHalfUp(count * attacker.def.atk * 0.25 * type * (aura ? 0.85 : 1));
+      const before = unitsOf(g);
+      applyDamage(g, damage, null, null);
+      if (g.alive && has(g, "cultRitual")) lifeDrainOpen = true;
+      log && roundLog.push(entry(attacker, g, damage, before, mods, "lifeDrain"));
     }
   }
 
@@ -456,6 +448,7 @@ export function simulateBattle({ player, enemy, options = {} }) {
     unitsLost,
     cultistRolls,
     orderAmbiguous: orderCtx.orderAmbiguous,
+    lifeDrainOpen,
     enemyHpFraction: enemyHpStart > 0 ? Math.min(1, enemyHpLeft / enemyHpStart) : 0,
     log,
   };

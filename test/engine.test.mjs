@@ -16,7 +16,7 @@ test("layer 61 report: a Spiderling acts before a Bonewing even when they are th
   assert.ok(r4.indexOf("spiderling") < r4.indexOf("bonewing"));
 });
 
-test("Blood Witch, default model: no direct attack on even rounds, typed splash on every enemy rearguard group", () => {
+test("Blood Witch: no direct attack on even rounds, typed splash on every enemy rearguard group", () => {
   const sim = simulateBattle({ player: { t7: 100 }, enemy: { boneGiant: 100, broodmother: 1 }, options: { log: true } });
   const witch = attacks(sim, 2).filter((a) => a.attacker.unit === "t7");
   assert.ok(witch.length >= 2);
@@ -30,10 +30,15 @@ test("Blood Witch, default model: no direct attack on even rounds, typed splash 
   assert.equal(r1[0].target.unit, "boneGiant");
 });
 
-test("Blood Witch, raw model: the same splash on every rearguard group", () => {
-  const sim = simulateBattle({ player: { t7: 100 }, enemy: { boneGiant: 100, broodmother: 1 }, options: { log: true, witchModel: "rearRaw" } });
-  const witch = attacks(sim, 2).filter((a) => a.attacker.unit === "t7");
-  assert.equal(new Set(witch.map((a) => a.damage)).size, 1);
+test("Blood Witch: a battle that needs an open detail of Life Drain is flagged, the layer 74 battle is not", () => {
+  const flagged = (player, enemy) => simulateBattle({ player, enemy, options: { random: () => 0 } }).lifeDrainOpen;
+  const army = { t2: 200, t7: 20 }; // the Ghouls keep the Witches alive into round 2
+  assert.equal(flagged(army, { zombie: 500, revenant: 1, bonewing: 1 }), true, "Revenant alive");
+  assert.equal(flagged(army, { zombie: 500 }), true, "no enemy rearguard");
+  assert.equal(flagged(army, { zombie: 500, cultist: 100 }), true, "the Cultist survives it");
+  const report = JSON.parse(readFileSync(new URL("./fixtures/reports/floor-074.json", import.meta.url), "utf8"));
+  const count = (rows) => Object.fromEntries(rows.filter((r) => r.unit !== "spiderling").map((r) => [r.unit, r.sent]));
+  assert.equal(flagged(count(report.player), count(report.enemy)), false, "layer 74");
 });
 
 test("Lich: destroying a vanguard group splashes half the damage onto the slowest rearguard group", () => {

@@ -64,13 +64,12 @@ export const ABILITIES = {
     source: "game",
   },
   // German client: "Lebensraub", "Fügt jede zweite Runde der gegnerischen
-  // Nachhut 25 % seines Angriffs als Schaden zu." The text leaves open whether
-  // the normal attack still happens in those rounds.
+  // Nachhut 25 % seines Angriffs als Schaden zu." Layer 74, round 2 shows it.
   lifeDrain: {
     name: "Life Drain",
     text:
-      "Deals 25% of its attack as damage to the enemy rearguard every second round. Simulated as player tools do it: in those rounds it makes no normal attack, and every rearguard group takes the damage, with type advantage.",
-    source: "community",
+      "Every second round, deals 25% of its attack as damage to every enemy rearguard group instead of making its normal attack. Type advantage applies.",
+    source: "game",
   },
   overkill: {
     name: "Overkill",
@@ -167,9 +166,7 @@ export const PLAYER_UNITS = {
     position: "vanguard", type: "monstrosity", abilities: ["auraOfDread"], source: "game",
   }),
   // Tier 7 unlocks after layer 70. Army strength 18 is shown in the client.
-  // Every value is read from its unit card. How Life Drain plays out is still a
-  // community model: in the layer 71 to 73 reports the single Witch fell
-  // before her turn in round 2.
+  // Every value is read from its unit card; layer 74 shows Life Drain.
   t7: tier(7, {
     atk: 14, hp: 8, speed: 3, strength: 18, blood: 90, recruitMinutes: 45,
     position: "rearguard", type: "occult", abilities: ["lifeDrain"], source: "game",
