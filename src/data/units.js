@@ -274,7 +274,17 @@ export const ENEMY_IDS = Object.keys(ENEMY_UNITS).filter((id) => !ENEMY_UNITS[id
 export const isUnverified = (def) =>
   def.source === "community" || def.abilities.some((a) => ABILITIES[a].source === "community");
 
-/** The army strength cap of a layer equals the strength of its enemy formation. */
+/**
+ * The army strength limit of a layer: 20 on layer 1 and 10 more on every
+ * further one. All 29 recorded reports (layers 42 to 81), the layer 2 report
+ * and the limits shown on layers 62 and 74 agree.
+ */
+export const layerLimit = (layer) => 10 * (layer + 1);
+
+/** The layer a limit belongs to, or null when no layer has that limit. */
+export const layerOfLimit = (limit) => (Number.isInteger(limit / 10) && limit >= 20 ? limit / 10 - 1 : null);
+
+/** The army strength of an enemy formation; a complete one equals the layer's limit. */
 export function layerCap(enemy) {
   let sum = 0;
   for (const [id, count] of Object.entries(enemy)) sum += (ENEMY_UNITS[id]?.strength ?? 0) * (count || 0);

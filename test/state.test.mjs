@@ -41,6 +41,13 @@ test("first visit: no tier has a hidden 0, and Tier 7 and 8 are left out by thei
   assert.deepEqual(PLAYER_IDS.filter((id) => !s.enabled[id]), ["t7", "t8"]);
 });
 
+test("a limit saved or linked by an older version is dropped", () => {
+  stored.clear();
+  save({ ...defaultState(), layer: 78, gameCap: 780 });
+  assert.equal("gameCap" in load().state, false);
+  assert.equal("gameCap" in readLink("#l=78&e=23.30.7.22.18.4.4.4.6.5&c=780"), false);
+});
+
 test("a link from before 1.6.3 has no Use ticks: a tier the army sends counts as used", () => {
   const s = readLink("#l=74&r=v&e=12.10.19.7.16.10.10.5.6.2&s=38.34.40.8.9.1.12.0&a=38.34.40.8.9.1.12.0&o=blood");
   assert.equal(s.enabled.t7, true);

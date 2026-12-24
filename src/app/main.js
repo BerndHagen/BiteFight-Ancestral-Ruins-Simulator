@@ -2,7 +2,7 @@
 
 import {
   PLAYER_UNITS, ENEMY_UNITS, PLAYER_IDS, ENEMY_IDS, RACES, ABILITIES, TYPE_LABELS, POSITION_LABELS,
-  UNLOCK_LAYER, layerCap, isUnverified,
+  UNLOCK_LAYER, layerCap, layerLimit, isUnverified,
 } from "../data/units.js";
 import { VALIDATION } from "../data/validation.js";
 import { simulateBattle, seededRandom } from "../engine/battle.js";
@@ -136,7 +136,6 @@ function syncInputs() {
     $(`[data-unit="${id}"]`).classList.toggle("dim", !state.send[id] && !state.enabled[id]);
   }
   set($("#layer"), state.layer);
-  set($("#game-cap"), state.gameCap ?? "");
   $("#objective").value = state.objective;
   $("#depth").value = state.depth;
   for (const b of $$("[data-race]")) b.setAttribute("aria-checked", String(b.dataset.race === state.race));
@@ -151,13 +150,15 @@ const strengthOf = (army) => Object.entries(army).reduce((s, [id, c]) => s + c *
 const bloodOf = (army) => Object.entries(army).reduce((s, [id, c]) => s + c * PLAYER_UNITS[id].blood, 0);
 
 function updateTotals() {
-  const cap = capOf();
-  $("#cap-value").textContent = n(cap);
+  const sum = capOf();
+  const allowed = layerLimit(state.layer);
+  $("#cap-layer").textContent = n(state.layer);
+  $("#cap-value").textContent = n(allowed);
   const warn = $("#cap-warning");
-  if (state.gameCap != null && cap > 0 && state.gameCap !== cap) {
-    warn.hidden = false;
-    warn.textContent = `The game shows ${n(state.gameCap)}, but the enemy counts add up to ${n(cap)}. Check the counts; the simulator uses ${n(Math.min(cap, state.gameCap))}.`;
-  } else warn.hidden = true;
+  warn.hidden = sum === 0 || sum === allowed;
+  if (!warn.hidden) {
+    warn.textContent = `Layer ${n(state.layer)} has an army strength of ${n(allowed)}, but the enemy counts add up to ${n(sum)}. Check the counts and the layer number; until they agree, the simulator uses ${n(sum)}.`;
+  }
 
   const army = sendEntries();
   const used = strengthOf(army);
@@ -171,7 +172,8 @@ function updateTotals() {
   $("#committed").textContent = n(bloodOf(army));
 }
 
-const effectiveCap = () => (state.gameCap != null && state.gameCap > 0 ? Math.min(capOf(), state.gameCap) || state.gameCap : capOf());
+// The entered formation decides; it equals the layer's limit once it is complete.
+const effectiveCap = () => capOf() || layerLimit(state.layer);
 
 // ---------------------------------------------------------------- results
 
@@ -545,11 +547,9 @@ function applyImport() {
   }
   if (r.kind === "layer") {
     for (const id of ENEMY_IDS) state.enemy[id] = r.enemy[id] ?? 0;
-    if (r.cap != null) state.gameCap = r.cap;
-    const layer = /(?:ebene|layer)\s*#?\s*(\d+)/i.exec(text);
-    if (layer) state.layer = +layer[1];
+    if (r.layer != null) state.layer = r.layer;
     out.className = "status ok";
-    out.textContent = `Imported ${Object.keys(r.enemy).length} enemy groups${r.cap != null ? `, army strength cap ${n(r.cap)}` : ""}.${r.warnings.length ? " " + r.warnings.join(" ") : ""}`;
+    out.textContent = `Imported ${Object.keys(r.enemy).length} enemy groups${r.layer != null ? ` of layer ${n(r.layer)}` : ""}${r.cap != null ? `, army strength limit ${n(r.cap)}` : ""}.${r.warnings.length ? " " + r.warnings.join(" ") : ""}`;
   } else {
     for (const id of PLAYER_IDS) if (id in r.available) state.available[id] = r.available[id];
     out.className = "status ok";
@@ -694,7 +694,7 @@ function renderRules() {
         <li><b>Target.</b> The enemy vanguard first; the rearguard only once no vanguard is left. Banshees/Phantom Stalkers and Bonewings go for the rearguard. Within the row: lowest Speed, then most units, then lowest rank.</li>
         <li><b>Damage</b> = units × attack × every modifier, multiplied together, rounded half up. Units left = HP left ÷ HP per unit, rounded up. Excess damage is lost.</li>
         <li><b>Types.</b> Brute beats Occult, Occult beats Monstrosity, Monstrosity beats Brute: ×1.5 with the advantage, ×0.5 against it. Undead Resilience replaces the type multiplier with ×0.5. Wraiths and Spiderlings ignore types.</li>
-        <li><b>Layer cap.</b> Your army strength may not exceed the army strength of the enemy formation. The limits shown on layers 62 and 74 match exactly.</li>
+        <li><b>Layer cap.</b> Your army strength may not exceed the army strength of the enemy formation. That is always 10 × layer + 10: 20 on layer 1, 210 on layer 20, 820 on layer 81. Every recorded report matches.</li>
         <li><b>Defeat</b> costs every unit sent. After a victory the survivors return.</li>
       </ul>
       <h3>Found in the reports</h3>
@@ -704,6 +704,7 @@ function renderRules() {
         <li>Zombies return with their original count at 1 HP each and still attack in that round.</li>
         <li>Putrid Detonation deals 20% of the corpses' starting HP to the group that destroyed them.</li>
         <li>The Undead Cultist's buff fires whenever it survives a hit, not at the end of the round as the game text says (layers 63 and 64).</li>
+        <li>Deadly Wail is used up by the attack it weakens: Bonewings that had already attacked no longer listed it when they were hit later in the same round (layer 78, round 3).</li>
         <li>Soul Harvest counts every group still alive, both sides, not the fallen ones as the game text says: 13 groups alive gave +130% (layer 64).</li>
         <li>A Spiderling acts before a Bonewing at equal Speed even when they are the last two enemy groups (layer 61, round 4); a community tool assumed the opposite.</li>
         <li>When the Lich destroys a vanguard group, half the damage of the hit also strikes your slowest rearguard group. The whole hit counts, not just the HP the group had left: a hit of 20 on the last Ghoul gave 10. The game lists a type bonus on the splash but does not add it to the damage (layer 71, round 2). Without a kill there is no splash, yet the game lists a type bonus when the Lich is hit next; it changes nothing either (layers 72 and 73, round 2).</li>
@@ -753,7 +754,6 @@ function wire() {
     else if (t.dataset.ready) state.available[t.dataset.ready] = v;
     else if (t.dataset.send) state.send[t.dataset.send] = v ?? 0;
     else if (t.id === "layer") state.layer = Math.max(1, v ?? 1);
-    else if (t.id === "game-cap") state.gameCap = v;
     else return;
     changed();
   });
@@ -781,12 +781,10 @@ function wire() {
   $("#example-enemy").addEventListener("click", () => {
     Object.assign(state.enemy, EXAMPLE_LAYER.enemy);
     state.layer = EXAMPLE_LAYER.layer;
-    state.gameCap = null;
     changed();
   });
   $("#clear-enemy").addEventListener("click", () => {
     for (const id of ENEMY_IDS) state.enemy[id] = 0;
-    state.gameCap = null;
     changed();
   });
   $("#clear-send").addEventListener("click", () => {

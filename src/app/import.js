@@ -6,7 +6,7 @@
 // Nourishing Pits page: every unit card reads "<name>, Rank <n>, <ready>,
 // <resting>".
 
-import { ENEMY_UNITS, ENEMY_IDS, RACES, PLAYER_IDS } from "../data/units.js";
+import { ENEMY_UNITS, ENEMY_IDS, RACES, PLAYER_IDS, layerCap, layerOfLimit } from "../data/units.js";
 
 const normalize = (s) => s.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
 const intOf = (s) => {
@@ -38,7 +38,7 @@ const lines = (text) =>
     .filter(Boolean);
 
 /**
- * @returns {{ enemy: Record<string, number>, cap: number|null, warnings: string[] } | null}
+ * @returns {{ enemy: Record<string, number>, cap: number|null, layer: number|null, warnings: string[] } | null}
  */
 export function parseLayerText(text) {
   const ls = lines(text);
@@ -67,7 +67,14 @@ export function parseLayerText(text) {
   const capMatch = /(?:truppenstärke|army strength)\s*:?\s*[\d.,]+\s*\/\s*([\d.,]+)/i.exec(text);
   const cap = capMatch ? intOf(capMatch[1]) : null;
   if (!Object.keys(enemy).length) return null;
-  return { enemy, cap, warnings };
+  const sum = layerCap(enemy);
+  if (cap !== null && cap !== sum) {
+    warnings.push(`The page shows an army strength limit of ${cap}, but the enemies read from it add up to ${sum}. Check the counts.`);
+  }
+  // The layer page does not name its layer; the limit identifies it.
+  const named = /(?:ebene|layer)\s*#?\s*(\d+)/i.exec(text);
+  const layer = (cap !== null ? layerOfLimit(cap) : null) ?? (named ? Number(named[1]) : layerOfLimit(sum));
+  return { enemy, cap, layer, warnings };
 }
 
 /**

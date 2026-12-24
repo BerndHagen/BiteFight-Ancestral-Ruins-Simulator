@@ -214,7 +214,12 @@ export function simulateBattle({ player, enemy, options = {} }) {
     // Uses the target's base Speed: a Wraith slowed from 4 to 2 by a Gargoyle
     // took no Killer Instinct bonus (layer 61, round 3, action 5).
     if (has(attacker, "killerInstinct") && target.def.speed < 3) mul("killerInstinct", 1.33);
-    if (attacker.wailRound === round) mul("deadlyWail", 0.75, target.side);
+    if (attacker.wailRound === round) {
+      mul("deadlyWail", 0.75, target.side);
+      // Used up by this attack: Bonewings hit after their own attack no longer
+      // list it (layer 78, round 3, actions 5 and 6).
+      attacker.wailRound = 0;
+    }
     // +10% per group alive on the whole battlefield, itself included, despite
     // the client text ("for every fallen group"): layer 64, round 1, action 9
     // shows +130% with 13 groups alive and 2 fallen.

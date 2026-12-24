@@ -78,7 +78,7 @@ A lost battle in the Ruins costs every unit you sent, and the right army is hard
 
 ### Checked Against Real Battles
 
-The engine replays **22 real battle reports (layers 42 to 74), 519 of 519 actions exactly**: attacker, target, damage, units before and after, HP left and every listed modifier, with the same survivors and Blood Essence lost. These reports run as automated tests on every change ([test/replay.test.mjs](test/replay.test.mjs)).
+The engine replays **29 real battle reports (layers 42 to 81), 707 of 707 actions exactly**: attacker, target, damage, units before and after, HP left and every listed modifier, with the same survivors and Blood Essence lost. These reports run as automated tests on every change ([test/replay.test.mjs](test/replay.test.mjs)).
 
 Apart from the Undead Cultist's random pick, a battle has no chance in it, so results are exact rather than estimates. When the Cultist gets to act, the optimizer plays every possible pick and only accepts armies that win in all of them.
 
@@ -105,7 +105,7 @@ Have a battle report with Tier 8, or one the simulator gets wrong? [Open a battl
 - **Target:** attacks hit the vanguard first, the rearguard only when no vanguard is left (except Banshee / Phantom Stalker and Bonewing). Within the row: lowest Speed, then most units, then lowest rank.
 - **Damage:** units × attack × all modifiers multiplied, rounded half up.
 - **Types:** Brute beats Occult, Occult beats Monstrosity, Monstrosity beats Brute (×1.5 / ×0.5).
-- **Army strength cap:** the cap of a layer equals the army strength of its enemy formation.
+- **Army strength cap:** 10 × layer + 10 (20 on layer 1, 820 on layer 81), the same as the army strength of the enemy formation.
 
 The full rule set, with what each rule rests on, is on the page under **Rules & accuracy** and in [src/engine/battle.js](src/engine/battle.js).
 

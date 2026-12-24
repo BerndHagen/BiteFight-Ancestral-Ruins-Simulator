@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { parseGameText, parseLayerText, parsePitsText } from "../src/app/import.js";
-import { layerCap, typeMultiplier } from "../src/data/units.js";
+import { layerCap, layerLimit, layerOfLimit, typeMultiplier } from "../src/data/units.js";
 import { optimize } from "../src/engine/optimizer.js";
 import { simulateBattle } from "../src/engine/battle.js";
 
@@ -14,6 +14,7 @@ test("layer page text: enemy formation and army strength cap", () => {
   const r = parseLayerText(page("layer-062-de.txt"));
   assert.deepEqual(r.enemy, LAYER_62);
   assert.equal(r.cap, 630);
+  assert.equal(r.layer, 62, "the page does not name the layer; its limit does");
   assert.deepEqual(r.warnings, []);
 });
 
@@ -21,6 +22,7 @@ test("layer 74 page text: a formation with Liches, and the Lich's army strength"
   const r = parseLayerText(page("layer-074-de.txt"));
   assert.deepEqual(r.enemy, LAYER_74);
   assert.equal(r.cap, 750);
+  assert.equal(r.layer, 74);
   assert.deepEqual(r.warnings, [], "attack and HP on every card match the catalogue");
   // The cards do not show army strength, but the limit is the sum of it.
   const { lich, ...others } = LAYER_74;
@@ -41,6 +43,25 @@ test("English layer text is read too", () => {
   assert.equal(r.kind, "layer");
   assert.deepEqual(r.enemy, { skeleton: 12, boneGiant: 7 });
   assert.equal(r.cap, 152);
+});
+
+test("the limit is 10 x layer + 10 and equals the enemy army strength in every report", () => {
+  assert.deepEqual([1, 2, 20, 78, 79, 81].map(layerLimit), [20, 30, 210, 790, 800, 820]);
+  for (let layer = 1; layer <= 999; layer++) assert.equal(layerOfLimit(layerLimit(layer)), layer);
+  for (const limit of [0, 10, 152]) assert.equal(layerOfLimit(limit), null);
+  assert.equal(layerCap({ skeleton: 3, zombie: 9, cultist: 3 }), layerLimit(2), "layer 2, Italian client");
+  const dir = new URL("./fixtures/reports/", import.meta.url);
+  for (const file of readdirSync(dir)) {
+    const { floor, enemy } = JSON.parse(readFileSync(new URL(file, dir), "utf8"));
+    const sum = layerCap(Object.fromEntries(enemy.map((r) => [r.unit, r.unit === "spiderling" ? 0 : r.sent])));
+    assert.equal(sum, layerLimit(floor), `layer ${floor}`);
+  }
+});
+
+test("a pasted layer whose counts miss the limit is reported", () => {
+  const r = parseLayerText(page("layer-062-de.txt").replace("630", "640"));
+  assert.equal(r.warnings.length, 1);
+  assert.match(r.warnings[0], /640.*630/);
 });
 
 test("the layer cap equals the army strength of the enemy formation", () => {

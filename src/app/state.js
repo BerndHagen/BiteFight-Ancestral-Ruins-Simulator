@@ -20,7 +20,6 @@ export function defaultState() {
     race: "vampire",
     layer: 1,
     enemy: Object.fromEntries(ENEMY_IDS.map((id) => [id, 0])),
-    gameCap: null, // cap as shown in the game, if entered or imported
     // Units ready to send. null = not entered, treated as unlimited.
     available: Object.fromEntries(PLAYER_IDS.map((id) => [id, null])),
     // Tiers that unlock later stay out of the search until ticked.
@@ -44,7 +43,6 @@ export function sanitize(raw) {
   s.race = raw.race === "werewolf" ? "werewolf" : "vampire";
   s.layer = int(raw.layer ?? d.layer, 1, 999);
   for (const id of ENEMY_IDS) s.enemy[id] = int(raw.enemy?.[id] ?? 0, 0, 9999);
-  s.gameCap = raw.gameCap == null || raw.gameCap === "" ? null : int(raw.gameCap, 0, 1e6);
   for (const id of PLAYER_IDS) {
     const a = raw.available?.[id];
     s.available[id] = a == null || a === "" ? null : int(a, 0, 1e6);
@@ -83,7 +81,6 @@ export function makeLink(state) {
   p.set("s", PLAYER_IDS.map((id) => state.send[id] || 0).join("."));
   p.set("a", PLAYER_IDS.map((id) => (state.available[id] == null ? "" : state.available[id])).join("."));
   p.set("u", PLAYER_IDS.map((id) => (state.enabled[id] ? 1 : 0)).join("."));
-  if (state.gameCap != null) p.set("c", state.gameCap);
   p.set("o", state.objective);
   return `${location.origin}${location.pathname}#${p.toString()}`;
 }
@@ -106,7 +103,6 @@ export function readLink(hash) {
     send: Object.fromEntries(PLAYER_IDS.map((id, i) => [id, s[i]])),
     available: Object.fromEntries(PLAYER_IDS.map((id, i) => [id, a[i]])),
     enabled: Object.fromEntries(PLAYER_IDS.map((id, i) => [id, u ? u[i] === "1" : d.enabled[id] || Number(s[i]) > 0])),
-    gameCap: p.get("c"),
     objective: p.get("o"),
   });
 }

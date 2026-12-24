@@ -62,11 +62,10 @@
     </div>
     <footer class="panel-foot">
       <div class="cap-line">
-        <span>Layer army strength</span>
-        <strong id="cap-value">0</strong>
-        <span class="muted" title="The cap of a layer equals the army strength of its enemy formation (checked on layers 61, 62 and 74).">= sum of enemy army strength</span>
+        <span>Army strength of layer <span id="cap-layer">1</span></span>
+        <strong id="cap-value">20</strong>
+        <span class="muted" title="Every layer allows 10 more than the one before, starting with 20 on layer 1. The enemy formation always adds up to the same number.">= 10 × layer + 10</span>
       </div>
-      <label class="inline-field small">In-game cap <input id="game-cap" type="number" min="0" placeholder="optional" inputmode="numeric"></label>
       <p id="cap-warning" class="warning" hidden></p>
     </footer>
   </section>
